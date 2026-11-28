@@ -672,7 +672,10 @@ void FEShader::CleanUp()
 	bStandardUniformsOutdated = true;
 #ifdef FE_DEBUG_ENABLED
 	if (bDebugRequest)
+	{
 		FE_GL_ERROR(glDeleteBuffers(1, &SSBO));
+		SSBO = static_cast<GLuint>(-1);
+	}
 
 	DebugData.clear();
 	DebugVariables.clear();
@@ -960,7 +963,9 @@ std::string FEShader::ParseShaderForMacro(const char* ShaderText)
 		CounterVariable += std::to_string(DebugRequestCount);
 		CounterVariable += "u), debugData.length() - ";
 		CounterVariable += std::to_string(DebugRequestCount);
-		CounterVariable += "u);\n";
+		// The line with the first macro keeps its number, the version line and the #line after it are not lines of the shader text.
+		const size_t MacroLine = std::count(ParsedShaderText.begin(), ParsedShaderText.begin() + FirstOccurrenceIndex, '\n') - 1;
+		CounterVariable += "u);\n#line " + std::to_string(MacroLine) + "\n";
 		ParsedShaderText.insert(ParsedShaderText.begin() + FirstOccurrenceIndex, CounterVariable.begin(), CounterVariable.end());
 
 		size_t Version = ParsedShaderText.find("#version");
