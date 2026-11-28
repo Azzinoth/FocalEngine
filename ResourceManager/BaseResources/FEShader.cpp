@@ -59,9 +59,6 @@ FEShader::FEShader(const std::string Name, const char* VertexText, const char* F
 		strcpy_s(ComputeShaderText, TextLength + 1, ComputeText);
 	}
 
-	if (bTestCompilationMode && !CompilationErrors.empty() && !LinkErrors.empty() && !ValidateErrors.empty())
-		return;
-
 	FE_GL_ERROR(ProgramID = glCreateProgram());
 
 	if (VertexText != nullptr)
@@ -92,6 +89,11 @@ FEShader::FEShader(const std::string Name, const char* VertexText, const char* F
 		FE_GL_ERROR(glDeleteShader(FragmentShaderID));
 	if (ComputeText != nullptr)
 		FE_GL_ERROR(glDeleteShader(ComputeShaderID));
+
+	GLint LinkStatus = 0;
+	FE_GL_ERROR(glGetProgramiv(ProgramID, GL_LINK_STATUS, &LinkStatus));
+	if (LinkStatus == GL_FALSE)
+		return;
 
 	RegisterActiveAttributes();
 	RegisterUniforms();
@@ -488,7 +490,7 @@ void FEShader::RegisterUniforms()
 	{
 		for (size_t i = 0; i < FE_MAX_TEXTURES_PER_MATERIAL; i++)
 		{
-			FE_GL_ERROR(glUniform1i(GetUniform("textures")->Locations[i], static_cast<int>(i)));
+			FE_GL_ERROR(glUniform1i(glGetUniformLocation(ProgramID, std::string("textures[" + std::to_string(i) + "]").c_str()), static_cast<int>(i)));
 		}
 
 		// 16 textures for material + 4 CSM textures at the end. Next available binding is 20. Max is 27.
@@ -743,7 +745,7 @@ std::string FEShader::ParseShaderForMacro(const char* ShaderText)
 	size_t Index = -1;
 	std::string ParsedShaderText = ShaderText;
 
-	const std::string GlslVersionText = "#version " + std::to_string(GlslVersion) + " core\n";
+	const std::string GlslVersionText = "#version " + std::to_string(GlslVersion) + " core\n#line 1\n";
 	ParsedShaderText.insert(0, GlslVersionText);
 
 	Index = ParsedShaderText.find(FE_VERTEX_ATTRIBUTE_POSITION);
@@ -885,14 +887,14 @@ std::string FEShader::ParseShaderForMacro(const char* ShaderText)
 	Index = ParsedShaderText.find(FE_MATERIAL_TEXTURES_MACRO);
 	if (Index != std::string::npos)
 	{
-		ParsedShaderText.replace(Index, strlen(FE_MATERIAL_TEXTURES_MACRO), "uniform int textureBindings[16];\nuniform int textureChannels[16];\nuniform sampler2D textures[16];\n");
+		ParsedShaderText.replace(Index, strlen(FE_MATERIAL_TEXTURES_MACRO), "uniform int textureBindings[16]; uniform int textureChannels[16]; uniform sampler2D textures[16];");
 		bMaterialTexturesList = true;
 	}
 
 	Index = ParsedShaderText.find(FE_TERRAIN_LAYERS_TEXTURES_MACRO);
 	if (Index != std::string::npos)
 	{
-		ParsedShaderText.replace(Index, strlen(FE_TERRAIN_LAYERS_TEXTURES_MACRO), "uniform sampler2D textures[24];\n");
+		ParsedShaderText.replace(Index, strlen(FE_TERRAIN_LAYERS_TEXTURES_MACRO), "uniform sampler2D textures[24];");
 		bTerrainLayersTexturesList = true;
 	}
 
@@ -966,7 +968,7 @@ std::string FEShader::ParseShaderForMacro(const char* ShaderText)
 		if (Extension != std::string::npos)
 			Version = Extension > Version ? Extension : Version;
 
-		size_t LineAfterVersion = 2, BufferInsertOffset = 0;
+		size_t LineAfterVersion = 0, BufferInsertOffset = 0;
 
 		if (Version != std::string::npos)
 		{
@@ -1264,9 +1266,6 @@ void FEShader::ReCompile(const std::string Name, const char* VertexText, const c
 		strcpy_s(ComputeShaderText, TextLength + 1, ComputeText);
 	}
 
-	if (bTestCompilationMode && !CompilationErrors.empty() && !LinkErrors.empty() && !ValidateErrors.empty())
-		return;
-
 	FE_GL_ERROR(ProgramID = glCreateProgram());
 
 	if (VertexText != nullptr)
@@ -1299,6 +1298,11 @@ void FEShader::ReCompile(const std::string Name, const char* VertexText, const c
 		FE_GL_ERROR(glDeleteShader(FragmentShaderID));
 	if (ComputeText != nullptr)
 		FE_GL_ERROR(glDeleteShader(ComputeShaderID));
+
+	GLint LinkStatus = 0;
+	FE_GL_ERROR(glGetProgramiv(ProgramID, GL_LINK_STATUS, &LinkStatus));
+	if (LinkStatus == GL_FALSE)
+		return;
 
 #ifdef FE_DEBUG_ENABLED
 	CreateSSBO();
