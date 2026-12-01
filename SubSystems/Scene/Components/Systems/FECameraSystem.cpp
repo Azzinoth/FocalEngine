@@ -279,6 +279,13 @@ bool FECameraSystem::SetCameraViewport(FEEntity* CameraEntity, FEUUID ViewportID
 
 	ViewPortToCameraEntities[Viewport->ID].push_back(CameraEntity);
 
+	// Viewport that was used before already has its size, no resize will come for it.
+	if (Viewport->Width > 0 && Viewport->Height > 0)
+	{
+		CameraComponent.AspectRatio = static_cast<float>(Viewport->GetWidth()) / static_cast<float>(Viewport->GetHeight());
+		RENDERER.ForceCameraRenderingDataUpdate(CameraEntity);
+	}
+
 	IndividualUpdate(CameraEntity, 0.0);
 	return true;
 }
