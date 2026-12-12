@@ -2340,6 +2340,7 @@ void FERenderer::GPUCulling(FEEntity* EntityWithInstancedComponent, FEGameModelC
 		return;
 
 	INSTANCED_RENDERING_SYSTEM.CheckDirtyFlag(EntityWithInstancedComponent);
+	UpdateGPUCullingFrustum(Camera);
 	GPUCullingIndividual(EntityWithInstancedComponent, GameModelComponent, Camera, PrefabIndex);
 }
 
