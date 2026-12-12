@@ -1884,12 +1884,7 @@ void FERenderer::RenderGameModelComponent(FEGameModelComponent& GameModelCompone
 		return;
 
 	if (GameModelComponent.IsWireframeMode())
-	{
 		glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-		// Lines are drawn a little closer, so wireframe can be shown over the surface of the same mesh.
-		glEnable(GL_POLYGON_OFFSET_LINE);
-		glPolygonOffset(-1.0f, -1.0f);
-	}
 
 	if (bReloadUniformBlocks)
 		LoadUniformBlocks(ParentScene);
@@ -1938,10 +1933,7 @@ void FERenderer::RenderGameModelComponent(FEGameModelComponent& GameModelCompone
 	}
 
 	if (GameModelComponent.IsWireframeMode())
-	{
 		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-		glDisable(GL_POLYGON_OFFSET_LINE);
-	}
 }
 
 // FE_FIX_ME: Should this be implemented as a separate function, or should it only be called when the camera is in forward rendering mode?
@@ -1965,12 +1957,7 @@ void FERenderer::RenderGameModelComponentForward(FEEntity* Entity, FEEntity* Cam
 	}
 
 	if (GameModelComponent.IsWireframeMode())
-	{
 		glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-		// Lines are drawn a little closer, so wireframe can be shown over the surface of the same mesh.
-		glEnable(GL_POLYGON_OFFSET_LINE);
-		glPolygonOffset(-1.0f, -1.0f);
-	}
 
 	GameModel->Material->Bind();
 	LoadStandardUniforms(GameModel->Material->Shader, GameModel->Material, &TransformComponent, Camera, GameModelComponent.IsReceivingShadows(), GameModelComponent.IsUniformLighting());
@@ -1996,10 +1983,7 @@ void FERenderer::RenderGameModelComponentForward(FEEntity* Entity, FEEntity* Cam
 	GameModel->Material->UnBind();
 
 	if (GameModelComponent.IsWireframeMode())
-	{
 		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-		glDisable(GL_POLYGON_OFFSET_LINE);
-	}
 }
 
 void FERenderer::RenderTerrainComponent(FEEntity* TerrainEntity, FEEntity* Camera)
