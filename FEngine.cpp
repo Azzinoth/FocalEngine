@@ -259,6 +259,7 @@ void FEngine::InitWindow(const int Width, const int Height, std::string WindowTi
 	SKY_DOME_SYSTEM;
 	PREFAB_INSTANCE_SYSTEM;
 	VIRTUAL_UI_SYSTEM;
+	PARTICLE_SYSTEM;
 	NATIVE_SCRIPT_SYSTEM;
 	PLUGIN_MANAGER.Initialize();
 }

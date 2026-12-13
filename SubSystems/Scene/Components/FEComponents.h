@@ -90,6 +90,7 @@ namespace FocalEngine
         friend class FEPrefabInstanceSystem;
         friend class FEVirtualUISystem;
 		friend class FENativeScriptSystem;
+		friend class FEParticleSystem;
 
         std::map<entt::id_type, FEComponentTypeInfo> ComponentIDToInfo;
         std::map<const std::type_info*, std::function<std::vector<FEUUID>(FEScene*)>> FunctionsToGetEntityIDListWith;

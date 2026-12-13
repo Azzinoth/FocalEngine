@@ -6,6 +6,11 @@ namespace FocalEngine
 	class FOCAL_ENGINE_API FEParticleSystem
 	{
 		SINGLETON_PRIVATE_PART(FEParticleSystem)
+
+		static void DuplicateParticleComponent(FEEntity* SourceEntity, FEEntity* TargetEntity);
+
+		static Json::Value ParticleComponentToJson(FEEntity* Entity);
+		static void ParticleComponentFromJson(FEEntity* Entity, const Json::Value& Root);
 	public:
 		SINGLETON_PUBLIC_PART(FEParticleSystem)
 	};
