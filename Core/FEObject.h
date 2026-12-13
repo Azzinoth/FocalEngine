@@ -27,6 +27,7 @@ namespace FocalEngine
 		FE_POINT_CLOUD = 15,
 		FE_LINE_COLLECTION = 16,
 		FE_NEW_MATERIAL = 17,
+		FE_PARTICLE_EFFECT = 18,
 
 		// Must remain the last element.
 		FE_OBJECT_TYPE_COUNT
@@ -141,6 +142,10 @@ namespace FocalEngine
 			case FocalEngine::FE_NATIVE_SCRIPT_MODULE:
 			{
 				return "FE_NATIVE_SCRIPT_MODULE";
+			}
+			case FocalEngine::FE_PARTICLE_EFFECT:
+			{
+				return "FE_PARTICLE_EFFECT";
 			}
 			default:
 				break;

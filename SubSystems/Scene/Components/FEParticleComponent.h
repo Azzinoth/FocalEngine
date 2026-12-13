@@ -1,12 +1,16 @@
 #pragma once
-#include "../Core/FEObject.h"
+#include "../ResourceManager/BaseResources/FEParticleEffect.h"
 
 namespace FocalEngine
 {
 	struct FEParticleComponent
 	{
-		FEParticleComponent();
+		FEParticleComponent() {};
+		FEParticleComponent(FEParticleEffect* ParticleEffectToSet);
 
-		int DummyVariable = 0;
+		FEParticleEffect* GetParticleEffect() const;
+		void SetParticleEffect(FEParticleEffect* NewParticleEffect);
+	private:
+		FEParticleEffect* ParticleEffect = nullptr;
 	};
 }

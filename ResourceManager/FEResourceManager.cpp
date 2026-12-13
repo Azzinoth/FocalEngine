@@ -2033,6 +2033,7 @@ void FEResourceManager::Clear()
 	ClearResource(Textures);
 	ClearResource(GameModels);
 	ClearResource(Prefabs);
+	ClearResource(ParticleEffects);
 }
 
 void FEResourceManager::SaveFEMesh(FEMesh* Mesh, const std::string& FilePath)
@@ -6791,6 +6792,44 @@ void FEResourceManager::DeleteNewMaterial(const FENewMaterial* Material)
 
 	NewMaterials.erase(Material->GetID());
 	delete Material;
+}
+
+std::vector<FEUUID> FEResourceManager::GetParticleEffectIDList()
+{
+	return GetResourceIDList(ParticleEffects);
+}
+
+FEParticleEffect* FEResourceManager::GetParticleEffect(const FEUUID& ID)
+{
+	if (ParticleEffects.find(ID) == ParticleEffects.end())
+		return nullptr;
+
+	return ParticleEffects[ID];
+}
+
+FEParticleEffect* FEResourceManager::CreateParticleEffect(std::string Name, const FEUUID& ForceObjectID)
+{
+	if (Name.empty())
+		Name = "Unnamed Particle Effect";
+
+	FEParticleEffect* NewParticleEffect = new FEParticleEffect(Name);
+	if (!UNIQUE_ID.IsNull(ForceObjectID))
+		NewParticleEffect->SetID(ForceObjectID);
+	ParticleEffects[NewParticleEffect->GetID()] = NewParticleEffect;
+
+	return NewParticleEffect;
+}
+
+void FEResourceManager::DeleteParticleEffect(const FEParticleEffect* ParticleEffect)
+{
+	if (ParticleEffect == nullptr)
+	{
+		LOG.Add("FEResourceManager::DeleteParticleEffect: ParticleEffect is nullptr", "FE_RESOURCE_MANAGER", FE_LOG_WARNING);
+		return;
+	}
+
+	ParticleEffects.erase(ParticleEffect->GetID());
+	delete ParticleEffect;
 }
 
 Json::Value FEResourceManager::SaveNewMaterialToJSON(FENewMaterial* Material)

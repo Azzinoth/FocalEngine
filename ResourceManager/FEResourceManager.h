@@ -8,6 +8,7 @@
 #include "../FileSystem/FEAssetPackage.h"
 #include "BaseResources/FELineCollection.h"
 #include "BaseResources/FEPointCloud.h"
+#include "BaseResources/FEParticleEffect.h"
 #include "../SubSystems/Scene/FEPrefab.h"
 #include "../SubSystems/NativeScriptSystem/FENativeScriptModule.h"
 
@@ -210,6 +211,11 @@ namespace FocalEngine
 		FEGameModel* LoadGameModelFromJSON(Json::Value& Root);
 		void DeleteGameModel(const FEGameModel* GameModel);
 
+		std::vector<FEUUID> GetParticleEffectIDList();
+		FEParticleEffect* GetParticleEffect(const FEUUID& ID);
+		FEParticleEffect* CreateParticleEffect(std::string Name = "", const FEUUID& ForceObjectID = FEUUID());
+		void DeleteParticleEffect(const FEParticleEffect* ParticleEffect);
+
 		std::vector<FEUUID> GetPrefabIDList();
 		std::vector<FEUUID> GetEnginePrivatePrefabIDList();
 		FEPrefab* GetPrefab(const FEUUID& ID);
@@ -283,6 +289,7 @@ namespace FocalEngine
 		std::unordered_map<FEUUID, FEGameModel*> GameModels;
 		std::unordered_map<FEUUID, FEPrefab*> Prefabs;
 		std::unordered_map<FEUUID, FENativeScriptModule*> NativeScriptModules;
+		std::unordered_map<FEUUID, FEParticleEffect*> ParticleEffects;
 
 		std::vector<std::pair<FEUUID, FEResourceImporter>> ResourceImporters;
 		std::vector<std::pair<FEUUID, FEResourceExporter>> ResourceExporters;

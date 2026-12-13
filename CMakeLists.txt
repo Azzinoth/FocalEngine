@@ -219,6 +219,8 @@ file(GLOB BaseResources_SRC
 	"ResourceManager/BaseResources/FENewMaterial.cpp"
 	"ResourceManager/BaseResources/FENewMaterial.h"
 	"ResourceManager/BaseResources/FENewMaterial.inl"
+	"ResourceManager/BaseResources/FEParticleEffect.h"
+	"ResourceManager/BaseResources/FEParticleEffect.cpp"
 )
 
 file(GLOB ResourceManager_SRC
