@@ -17,6 +17,7 @@
 #include "FEPrefabInstanceComponent.h"
 #include "FEVirtualUIComponent.h"
 #include "FENativeScriptComponent.h"
+#include "FEParticleComponent.h"
 
 #include "entt.hpp"
 

@@ -186,6 +186,12 @@ FEComponentsTools::FEComponentsTools()
 	ComponentIDToInfo[entt::type_id<FENativeScriptComponent>().hash()] = NativeScriptComponentInfo;
 	FEComponentTypeInfo& NativeScriptInfo = ComponentIDToInfo[entt::type_id<FENativeScriptComponent>().hash()];
 
+	// ************************* PARTICLE COMPONENT *************************
+	FEComponentTypeInfo ParticleComponentInfo("Particle", typeid(FEParticleComponent));
+	FunctionsToGetEntityIDListWith[ParticleComponentInfo.Type] = [](FEScene* CurrentScene) { return CurrentScene->GetEntityIDListWithComponent<FEParticleComponent>(); };
+	ComponentIDToInfo[entt::type_id<FEParticleComponent>().hash()] = ParticleComponentInfo;
+	FEComponentTypeInfo& ParticleInfo = ComponentIDToInfo[entt::type_id<FEParticleComponent>().hash()];
+
 	// Define constraints
 	TagInfo.Constraints.push_back({ FE_LOGIC_OPERATION::NOT, {TagInfo} });
 	TransformInfo.Constraints.push_back({ FE_LOGIC_OPERATION::NOT, {TransformInfo} });
@@ -207,6 +213,7 @@ FEComponentsTools::FEComponentsTools()
 	VirtualUIInfo.Constraints.push_back({ FE_LOGIC_OPERATION::NOT, {VirtualUIInfo, GameModelInfo} });
 	// TO_DO: Maybe somehow allow multiple native script components on one entity.
 	NativeScriptInfo.Constraints.push_back({ FE_LOGIC_OPERATION::NOT, {NativeScriptInfo} });
+	ParticleInfo.Constraints.push_back({ FE_LOGIC_OPERATION::NOT, {ParticleInfo} });
 }
 
 std::vector<FEComponentTypeInfo> FEComponentsTools::GetComponentInfoList()

@@ -12,4 +12,5 @@
 #include "FESkyDomeSystem.h"
 #include "FEPrefabInstanceSystem.h"
 #include "FEVirtualUISystem.h"
+#include "FEParticleSystem.h"
 #include "../../../NativeScriptSystem/FENativeScriptProject.h"
