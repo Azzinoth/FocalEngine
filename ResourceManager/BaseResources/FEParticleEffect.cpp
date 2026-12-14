@@ -18,9 +18,23 @@ FEParticleEmitter* FEParticleEffect::GetEmitter(const size_t EmitterIndex)
 	return &Emitters[EmitterIndex];
 }
 
+FEParticleEmitter* FEParticleEffect::GetEmitterByID(const FEUUID& EmitterID)
+{
+	for (size_t i = 0; i < Emitters.size(); i++)
+	{
+		if (Emitters[i].ID == EmitterID)
+			return &Emitters[i];
+	}
+
+	return nullptr;
+}
+
 void FEParticleEffect::AddEmitter(const FEParticleEmitter& NewEmitter)
 {
 	Emitters.push_back(NewEmitter);
+	FEParticleEmitter& AddedEmitter = Emitters.back();
+	if (UNIQUE_ID.IsNull(AddedEmitter.ID) || GetEmitterByID(AddedEmitter.ID) != &AddedEmitter)
+		AddedEmitter.ID = UNIQUE_ID.GenerateID();
 }
 
 void FEParticleEffect::RemoveEmitter(const size_t EmitterIndex)

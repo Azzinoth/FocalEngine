@@ -5,6 +5,7 @@ namespace FocalEngine
 {
 	struct FEParticleEmitter
 	{
+		FEUUID ID;
 		std::string Name = "Unnamed Emitter";
 	};
 
@@ -19,6 +20,7 @@ namespace FocalEngine
 	public:
 		size_t GetEmitterCount() const;
 		FEParticleEmitter* GetEmitter(size_t EmitterIndex);
+		FEParticleEmitter* GetEmitterByID(const FEUUID& EmitterID);
 		void AddEmitter(const FEParticleEmitter& NewEmitter = FEParticleEmitter());
 		void RemoveEmitter(size_t EmitterIndex);
 	};

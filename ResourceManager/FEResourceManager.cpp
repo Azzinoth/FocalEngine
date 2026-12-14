@@ -6835,6 +6835,7 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 	for (size_t i = 0; i < ParticleEffect->GetEmitterCount(); i++)
 	{
 		Json::Value EmitterData;
+		EmitterData["ID"] = UNIQUE_ID.ToString(ParticleEffect->GetEmitter(i)->ID);
 		EmitterData["Name"] = ParticleEffect->GetEmitter(i)->Name;
 		EmittersData.append(EmitterData);
 	}
@@ -6854,6 +6855,7 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 	for (Json::ArrayIndex i = 0; i < EmittersData.size(); i++)
 	{
 		FEParticleEmitter NewEmitter;
+		NewEmitter.ID = UNIQUE_ID.FromString(EmittersData[i]["ID"].asString());
 		NewEmitter.Name = EmittersData[i]["Name"].asString();
 		NewParticleEffect->AddEmitter(NewEmitter);
 	}
