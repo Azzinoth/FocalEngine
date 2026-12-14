@@ -1629,6 +1629,10 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 	CurrentCameraRenderingData->SceneToTextureFB->Bind();
 	CurrentCameraRenderingData->SceneToTextureFB->SetColorAttachment(CurrentCameraRenderingData->FinalScene);
 
+	// Alpha of the final scene is kept, only color is blended.
+	FE_GL_ERROR(glEnable(GL_BLEND));
+	FE_GL_ERROR(glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE));
+
 	for (entt::entity EnTTEntity : GameModelGroup)
 	{
 		auto& [GameModelComponent, TransformComponent] = GameModelGroup.get<FEGameModelComponent, FETransformComponent>(EnTTEntity);
@@ -1654,6 +1658,8 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 			RenderGameModelComponentWithInstanced(Entity, MainCameraEntity);
 		}
 	}
+
+	FE_GL_ERROR(glDisable(GL_BLEND));
 
 	CurrentCameraRenderingData->SceneToTextureFB->SetColorAttachment(OriginalColorAttachment);
 	CurrentCameraRenderingData->SceneToTextureFB->UnBind();
