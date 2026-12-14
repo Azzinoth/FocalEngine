@@ -5,7 +5,13 @@ namespace FocalEngine
 {
 	class FOCAL_ENGINE_API FEParticleSystem
 	{
+		friend class FEngine;
+
 		SINGLETON_PRIVATE_PART(FEParticleSystem)
+
+		void Update(double DeltaTime);
+		void IndividualUpdate(FEEntity* Entity, float DeltaTime);
+		void UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::vec3& EmitterPosition, float DeltaTime);
 
 		static void DuplicateParticleComponent(FEEntity* SourceEntity, FEEntity* TargetEntity);
 

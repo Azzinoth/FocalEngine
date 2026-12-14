@@ -51,6 +51,7 @@ void FEParticlePool::Clear()
 {
 	AliveCount = 0;
 	SpawnAccumulator = 0.0f;
+	NextSeed = 0;
 }
 
 FEParticleComponent::FEParticleComponent(FEParticleEffect* ParticleEffectToSet)

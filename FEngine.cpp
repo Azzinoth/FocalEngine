@@ -70,6 +70,9 @@ void FEngine::InternalUpdate(const bool bInternalCall)
 	CAMERA_SYSTEM.Update(CurrentDeltaTime);
 	VIRTUAL_UI_SYSTEM.Update();
 
+	if (!bInternalCall)
+		PARTICLE_SYSTEM.Update(CurrentDeltaTime);
+
 	// Plugins are updated before native scripts, so data that plugins provide reaches scripts in the same frame.
 	// Internal frame (RenderTo) should not call plugins, they are called once per frame.
 	if (!bInternalCall)

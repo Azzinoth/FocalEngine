@@ -13,6 +13,7 @@ namespace FocalEngine
 
 		size_t AliveCount = 0;
 		float SpawnAccumulator = 0.0f;
+		uint32_t NextSeed = 0;
 
 		void SetCapacity(size_t NewCapacity);
 		size_t GetCapacity() const;
