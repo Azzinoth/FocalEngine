@@ -3,8 +3,29 @@
 
 namespace FocalEngine
 {
+	struct FEParticlePool
+	{
+		std::vector<glm::vec3> Positions;
+		std::vector<glm::vec3> Velocities;
+		std::vector<float> Ages;
+		std::vector<float> Lifetimes;
+		std::vector<uint32_t> Seeds;
+
+		size_t AliveCount = 0;
+		float SpawnAccumulator = 0.0f;
+
+		void SetCapacity(size_t NewCapacity);
+		size_t GetCapacity() const;
+
+		bool AddParticle(const glm::vec3& Position, const glm::vec3& Velocity, float Lifetime, uint32_t Seed);
+		void RemoveParticle(size_t Index);
+		void Clear();
+	};
+
 	struct FEParticleComponent
 	{
+		friend class FEParticleSystem;
+
 		FEParticleComponent() {};
 		FEParticleComponent(FEParticleEffect* ParticleEffectToSet);
 
@@ -12,5 +33,8 @@ namespace FocalEngine
 		void SetParticleEffect(FEParticleEffect* NewParticleEffect);
 	private:
 		FEParticleEffect* ParticleEffect = nullptr;
+
+		std::unordered_map<FEUUID, FEParticlePool> EmitterPools;
+		double PlaybackTime = 0.0;
 	};
 }

@@ -1,6 +1,58 @@
 #include "FEParticleComponent.h"
 using namespace FocalEngine;
 
+void FEParticlePool::SetCapacity(const size_t NewCapacity)
+{
+	Positions.resize(NewCapacity);
+	Velocities.resize(NewCapacity);
+	Ages.resize(NewCapacity);
+	Lifetimes.resize(NewCapacity);
+	Seeds.resize(NewCapacity);
+
+	if (AliveCount > NewCapacity)
+		AliveCount = NewCapacity;
+}
+
+size_t FEParticlePool::GetCapacity() const
+{
+	return Positions.size();
+}
+
+bool FEParticlePool::AddParticle(const glm::vec3& Position, const glm::vec3& Velocity, const float Lifetime, const uint32_t Seed)
+{
+	if (AliveCount >= GetCapacity())
+		return false;
+
+	Positions[AliveCount] = Position;
+	Velocities[AliveCount] = Velocity;
+	Ages[AliveCount] = 0.0f;
+	Lifetimes[AliveCount] = Lifetime;
+	Seeds[AliveCount] = Seed;
+	AliveCount++;
+
+	return true;
+}
+
+void FEParticlePool::RemoveParticle(const size_t Index)
+{
+	if (Index >= AliveCount)
+		return;
+
+	const size_t LastIndex = AliveCount - 1;
+	Positions[Index] = Positions[LastIndex];
+	Velocities[Index] = Velocities[LastIndex];
+	Ages[Index] = Ages[LastIndex];
+	Lifetimes[Index] = Lifetimes[LastIndex];
+	Seeds[Index] = Seeds[LastIndex];
+	AliveCount--;
+}
+
+void FEParticlePool::Clear()
+{
+	AliveCount = 0;
+	SpawnAccumulator = 0.0f;
+}
+
 FEParticleComponent::FEParticleComponent(FEParticleEffect* ParticleEffectToSet)
 {
 	ParticleEffect = ParticleEffectToSet;
@@ -13,5 +65,10 @@ FEParticleEffect* FEParticleComponent::GetParticleEffect() const
 
 void FEParticleComponent::SetParticleEffect(FEParticleEffect* NewParticleEffect)
 {
+	if (ParticleEffect == NewParticleEffect)
+		return;
+
 	ParticleEffect = NewParticleEffect;
+	EmitterPools.clear();
+	PlaybackTime = 0.0;
 }
