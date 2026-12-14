@@ -214,6 +214,8 @@ namespace FocalEngine
 		std::vector<FEUUID> GetParticleEffectIDList();
 		FEParticleEffect* GetParticleEffect(const FEUUID& ID);
 		FEParticleEffect* CreateParticleEffect(std::string Name = "", const FEUUID& ForceObjectID = FEUUID());
+		Json::Value SaveParticleEffectToJSON(FEParticleEffect* ParticleEffect);
+		FEParticleEffect* LoadParticleEffectFromJSON(const Json::Value& Root);
 		void DeleteParticleEffect(const FEParticleEffect* ParticleEffect);
 
 		std::vector<FEUUID> GetPrefabIDList();

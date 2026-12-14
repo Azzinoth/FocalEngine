@@ -6820,6 +6820,47 @@ FEParticleEffect* FEResourceManager::CreateParticleEffect(std::string Name, cons
 	return NewParticleEffect;
 }
 
+Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* ParticleEffect)
+{
+	Json::Value Root;
+	if (ParticleEffect == nullptr)
+	{
+		LOG.Add("FEResourceManager::SaveParticleEffectToJSON: ParticleEffect is nullptr", "FE_RESOURCE_MANAGER", FE_LOG_WARNING);
+		return Root;
+	}
+
+	Root["FEObjectData"] = RESOURCE_MANAGER.SaveFEObjectPart(ParticleEffect);
+
+	Json::Value EmittersData(Json::arrayValue);
+	for (size_t i = 0; i < ParticleEffect->GetEmitterCount(); i++)
+	{
+		Json::Value EmitterData;
+		EmitterData["Name"] = ParticleEffect->GetEmitter(i)->Name;
+		EmittersData.append(EmitterData);
+	}
+	Root["Emitters"] = EmittersData;
+
+	return Root;
+}
+
+FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Value& Root)
+{
+	FEObjectLoadedData LoadedObjectData = RESOURCE_MANAGER.LoadFEObjectPart(Root["FEObjectData"]);
+
+	FEParticleEffect* NewParticleEffect = RESOURCE_MANAGER.CreateParticleEffect(LoadedObjectData.Name, LoadedObjectData.ID);
+	RESOURCE_MANAGER.SetTag(NewParticleEffect, LoadedObjectData.Tag);
+
+	const Json::Value& EmittersData = Root["Emitters"];
+	for (Json::ArrayIndex i = 0; i < EmittersData.size(); i++)
+	{
+		FEParticleEmitter NewEmitter;
+		NewEmitter.Name = EmittersData[i]["Name"].asString();
+		NewParticleEffect->AddEmitter(NewEmitter);
+	}
+
+	return NewParticleEffect;
+}
+
 void FEResourceManager::DeleteParticleEffect(const FEParticleEffect* ParticleEffect)
 {
 	if (ParticleEffect == nullptr)
