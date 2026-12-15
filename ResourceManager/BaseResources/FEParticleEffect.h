@@ -3,6 +3,14 @@
 
 namespace FocalEngine
 {
+	enum class FEParticleEmissionShape
+	{
+		Point,
+		Sphere,
+		Box,
+		Disc
+	};
+
 	struct FEParticleEmitter
 	{
 		FEUUID ID;
@@ -10,6 +18,10 @@ namespace FocalEngine
 
 		size_t MaxParticleCount = 1000;
 		float SpawnRate = 20.0f;
+		FEParticleEmissionShape EmissionShape = FEParticleEmissionShape::Point;
+		float ShapeRadius = 0.5f;
+		glm::vec3 ShapeBoxSize = glm::vec3(1.0f);
+		bool bVelocityAwayFromShapeCenter = false;
 		float MinParticleLifetime = 0.8f;
 		float MaxParticleLifetime = 1.2f;
 		glm::vec3 StartDirection = glm::vec3(0.0f, 1.0f, 0.0f);

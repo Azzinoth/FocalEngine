@@ -6841,6 +6841,12 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 
 		EmitterData["MaxParticleCount"] = Emitter->MaxParticleCount;
 		EmitterData["SpawnRate"] = Emitter->SpawnRate;
+		EmitterData["EmissionShape"] = static_cast<int>(Emitter->EmissionShape);
+		EmitterData["ShapeRadius"] = Emitter->ShapeRadius;
+		EmitterData["ShapeBoxSize"]["X"] = Emitter->ShapeBoxSize.x;
+		EmitterData["ShapeBoxSize"]["Y"] = Emitter->ShapeBoxSize.y;
+		EmitterData["ShapeBoxSize"]["Z"] = Emitter->ShapeBoxSize.z;
+		EmitterData["bVelocityAwayFromShapeCenter"] = Emitter->bVelocityAwayFromShapeCenter;
 		EmitterData["MinParticleLifetime"] = Emitter->MinParticleLifetime;
 		EmitterData["MaxParticleLifetime"] = Emitter->MaxParticleLifetime;
 		EmitterData["StartDirection"]["X"] = Emitter->StartDirection.x;
@@ -6881,6 +6887,18 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("SpawnRate"))
 			NewEmitter.SpawnRate = EmitterData["SpawnRate"].asFloat();
+
+		if (EmitterData.isMember("EmissionShape"))
+			NewEmitter.EmissionShape = static_cast<FEParticleEmissionShape>(EmitterData["EmissionShape"].asInt());
+
+		if (EmitterData.isMember("ShapeRadius"))
+			NewEmitter.ShapeRadius = EmitterData["ShapeRadius"].asFloat();
+
+		if (EmitterData.isMember("ShapeBoxSize"))
+			NewEmitter.ShapeBoxSize = glm::vec3(EmitterData["ShapeBoxSize"]["X"].asFloat(), EmitterData["ShapeBoxSize"]["Y"].asFloat(), EmitterData["ShapeBoxSize"]["Z"].asFloat());
+
+		if (EmitterData.isMember("bVelocityAwayFromShapeCenter"))
+			NewEmitter.bVelocityAwayFromShapeCenter = EmitterData["bVelocityAwayFromShapeCenter"].asBool();
 
 		if (EmitterData.isMember("MinParticleLifetime"))
 			NewEmitter.MinParticleLifetime = EmitterData["MinParticleLifetime"].asFloat();

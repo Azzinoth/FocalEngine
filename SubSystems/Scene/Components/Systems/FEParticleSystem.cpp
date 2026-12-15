@@ -23,20 +23,66 @@ static const uint32_t RandomValueOfLifetime = 0;
 static const uint32_t RandomValueOfSpeed = 1;
 static const uint32_t RandomValueOfAngleFromAxis = 2;
 static const uint32_t RandomValueOfAngleAroundAxis = 3;
+static const uint32_t RandomValueOfFirstShapeCoordinate = 4;
+static const uint32_t RandomValueOfSecondShapeCoordinate = 5;
+static const uint32_t RandomValueOfThirdShapeCoordinate = 6;
+
+static glm::vec3 GetDirectionOrUp(const glm::vec3& Vector)
+{
+	return glm::length(Vector) > 0.0f ? glm::normalize(Vector) : glm::vec3(0.0f, 1.0f, 0.0f);
+}
+
+// Two directions that are perpendicular to the axis and to each other.
+static void GetPerpendicularDirections(const glm::vec3& AxisDirection, glm::vec3& Tangent, glm::vec3& Bitangent)
+{
+	const glm::vec3 HelperDirection = std::abs(AxisDirection.y) < 0.99f ? glm::vec3(0.0f, 1.0f, 0.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
+	Tangent = glm::normalize(glm::cross(HelperDirection, AxisDirection));
+	Bitangent = glm::cross(AxisDirection, Tangent);
+}
 
 // Directions are spread evenly over the cap of the cone, not bunched near its axis.
 static glm::vec3 GetDirectionInCone(const glm::vec3& Axis, const float SpreadAngle, const float RandomNumberForAngleFromAxis, const float RandomNumberForAngleAroundAxis)
 {
-	const glm::vec3 AxisDirection = glm::length(Axis) > 0.0f ? glm::normalize(Axis) : glm::vec3(0.0f, 1.0f, 0.0f);
-	const glm::vec3 HelperDirection = std::abs(AxisDirection.y) < 0.99f ? glm::vec3(0.0f, 1.0f, 0.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
-	const glm::vec3 Tangent = glm::normalize(glm::cross(HelperDirection, AxisDirection));
-	const glm::vec3 Bitangent = glm::cross(AxisDirection, Tangent);
+	const glm::vec3 AxisDirection = GetDirectionOrUp(Axis);
+	glm::vec3 Tangent, Bitangent;
+	GetPerpendicularDirections(AxisDirection, Tangent, Bitangent);
 
 	const float CosineOfAngleFromAxis = glm::mix(1.0f, std::cos(glm::radians(SpreadAngle)), RandomNumberForAngleFromAxis);
 	const float SineOfAngleFromAxis = std::sqrt(std::max(0.0f, 1.0f - CosineOfAngleFromAxis * CosineOfAngleFromAxis));
 	const float AngleAroundAxis = glm::radians(360.0f * RandomNumberForAngleAroundAxis);
 
 	return AxisDirection * CosineOfAngleFromAxis + (Tangent * std::cos(AngleAroundAxis) + Bitangent * std::sin(AngleAroundAxis)) * SineOfAngleFromAxis;
+}
+
+// Offsets are spread evenly over the volume of an emission shape.
+static glm::vec3 GetRandomOffsetInShape(const FEParticleEmitter& Emitter, const uint32_t Seed)
+{
+	if (Emitter.EmissionShape == FEParticleEmissionShape::Point)
+		return glm::vec3(0.0f);
+
+	const float FirstRandomNumber = FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfFirstShapeCoordinate);
+	const float SecondRandomNumber = FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfSecondShapeCoordinate);
+	const float ThirdRandomNumber = FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfThirdShapeCoordinate);
+
+	switch (Emitter.EmissionShape)
+	{
+		case FEParticleEmissionShape::Sphere:
+			return GetDirectionInCone(glm::vec3(0.0f, 1.0f, 0.0f), 180.0f, SecondRandomNumber, ThirdRandomNumber) * Emitter.ShapeRadius * std::cbrt(FirstRandomNumber);
+
+		case FEParticleEmissionShape::Box:
+			return (glm::vec3(FirstRandomNumber, SecondRandomNumber, ThirdRandomNumber) - glm::vec3(0.5f)) * Emitter.ShapeBoxSize;
+
+		case FEParticleEmissionShape::Disc:
+		{
+			glm::vec3 Tangent, Bitangent;
+			GetPerpendicularDirections(GetDirectionOrUp(Emitter.StartDirection), Tangent, Bitangent);
+			const float AngleAroundCenter = glm::radians(360.0f * SecondRandomNumber);
+			return (Tangent * std::cos(AngleAroundCenter) + Bitangent * std::sin(AngleAroundCenter)) * Emitter.ShapeRadius * std::sqrt(FirstRandomNumber);
+		}
+
+		default:
+			return glm::vec3(0.0f);
+	}
 }
 
 void FEParticleSystem::Update(const double DeltaTime)
@@ -117,13 +163,16 @@ void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter&
 	while (Pool.SpawnAccumulator >= 1.0f)
 	{
 		const uint32_t Seed = Pool.NextSeed++;
+		const glm::vec3 OffsetInShape = GetRandomOffsetInShape(Emitter, Seed);
 		const float Lifetime = FERandom::GetRandomNumberInRange(Seed, RandomValueOfLifetime, Emitter.MinParticleLifetime, Emitter.MaxParticleLifetime);
 		const float Speed = FERandom::GetRandomNumberInRange(Seed, RandomValueOfSpeed, Emitter.MinStartSpeed, Emitter.MaxStartSpeed);
-		const glm::vec3 Direction = GetDirectionInCone(Emitter.StartDirection, Emitter.SpreadAngle,
+
+		const bool bOffsetIsDirection = Emitter.bVelocityAwayFromShapeCenter && glm::length(OffsetInShape) > 0.0f;
+		const glm::vec3 Direction = GetDirectionInCone(bOffsetIsDirection ? OffsetInShape : Emitter.StartDirection, Emitter.SpreadAngle,
 													   FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfAngleFromAxis),
 													   FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfAngleAroundAxis));
 
-		Pool.AddParticle(EmitterPosition, Direction * Speed, Lifetime, Seed);
+		Pool.AddParticle(EmitterPosition + OffsetInShape, Direction * Speed, Lifetime, Seed);
 		Pool.SpawnAccumulator -= 1.0f;
 	}
 }
