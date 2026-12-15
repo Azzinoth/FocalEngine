@@ -2189,7 +2189,7 @@ void FERenderer::EndFrameDebugLines()
 			
 			// Also shift all lines after this one to the left by one.
 			// We need to keep lines array compact for rendering.
-			for (size_t j = i; j < DebugLines.size() - 1; j++)
+			for (size_t j = i; j + 1 < static_cast<size_t>(DebugLineCounter); j++)
 			{
 				DebugLines[j] = DebugLines[j + 1];
 				DebugLinesDirtyFlags[j] = DebugLinesDirtyFlags[j + 1];

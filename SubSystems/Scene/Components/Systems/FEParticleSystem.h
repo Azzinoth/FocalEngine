@@ -13,12 +13,18 @@ namespace FocalEngine
 		void IndividualUpdate(FEEntity* Entity, float DeltaTime);
 		void UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::vec3& EmitterPosition, float DeltaTime);
 
+		bool bDebugDrawEnabled = true;
+		void DebugDrawPool(const FEParticlePool& Pool);
+
 		static void DuplicateParticleComponent(FEEntity* SourceEntity, FEEntity* TargetEntity);
 
 		static Json::Value ParticleComponentToJson(FEEntity* Entity);
 		static void ParticleComponentFromJson(FEEntity* Entity, const Json::Value& Root);
 	public:
 		SINGLETON_PUBLIC_PART(FEParticleSystem)
+
+		bool IsDebugDrawEnabled() const;
+		void SetDebugDrawEnabled(bool NewValue);
 	};
 
 #ifdef FOCAL_ENGINE_SHARED

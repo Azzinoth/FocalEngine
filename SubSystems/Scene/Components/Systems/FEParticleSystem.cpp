@@ -1,4 +1,6 @@
 #include "FEParticleSystem.h"
+#include "../../Renderer/FERenderer.h"
+#include "../../Core/FERandom.h"
 using namespace FocalEngine;
 
 #ifdef FOCAL_ENGINE_SHARED
@@ -16,6 +18,26 @@ FEParticleSystem::FEParticleSystem()
 }
 
 FEParticleSystem::~FEParticleSystem() {}
+
+static const uint32_t RandomValueOfLifetime = 0;
+static const uint32_t RandomValueOfSpeed = 1;
+static const uint32_t RandomValueOfAngleFromAxis = 2;
+static const uint32_t RandomValueOfAngleAroundAxis = 3;
+
+// Directions are spread evenly over the cap of the cone, not bunched near its axis.
+static glm::vec3 GetDirectionInCone(const glm::vec3& Axis, const float SpreadAngle, const float RandomNumberForAngleFromAxis, const float RandomNumberForAngleAroundAxis)
+{
+	const glm::vec3 AxisDirection = glm::length(Axis) > 0.0f ? glm::normalize(Axis) : glm::vec3(0.0f, 1.0f, 0.0f);
+	const glm::vec3 HelperDirection = std::abs(AxisDirection.y) < 0.99f ? glm::vec3(0.0f, 1.0f, 0.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
+	const glm::vec3 Tangent = glm::normalize(glm::cross(HelperDirection, AxisDirection));
+	const glm::vec3 Bitangent = glm::cross(AxisDirection, Tangent);
+
+	const float CosineOfAngleFromAxis = glm::mix(1.0f, std::cos(glm::radians(SpreadAngle)), RandomNumberForAngleFromAxis);
+	const float SineOfAngleFromAxis = std::sqrt(std::max(0.0f, 1.0f - CosineOfAngleFromAxis * CosineOfAngleFromAxis));
+	const float AngleAroundAxis = glm::radians(360.0f * RandomNumberForAngleAroundAxis);
+
+	return AxisDirection * CosineOfAngleFromAxis + (Tangent * std::cos(AngleAroundAxis) + Bitangent * std::sin(AngleAroundAxis)) * SineOfAngleFromAxis;
+}
 
 void FEParticleSystem::Update(const double DeltaTime)
 {
@@ -63,7 +85,11 @@ void FEParticleSystem::IndividualUpdate(FEEntity* Entity, const float DeltaTime)
 	for (size_t i = 0; i < ParticleEffect->GetEmitterCount(); i++)
 	{
 		FEParticleEmitter* Emitter = ParticleEffect->GetEmitter(i);
-		UpdatePool(ParticleComponent.EmitterPools[Emitter->ID], *Emitter, EmitterPosition, DeltaTime);
+		FEParticlePool& Pool = ParticleComponent.EmitterPools[Emitter->ID];
+		UpdatePool(Pool, *Emitter, EmitterPosition, DeltaTime);
+
+		if (bDebugDrawEnabled)
+			DebugDrawPool(Pool);
 	}
 }
 
@@ -90,9 +116,44 @@ void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter&
 	Pool.SpawnAccumulator += Emitter.SpawnRate * DeltaTime;
 	while (Pool.SpawnAccumulator >= 1.0f)
 	{
-		Pool.AddParticle(EmitterPosition, Emitter.StartVelocity, Emitter.ParticleLifetime, Pool.NextSeed++);
+		const uint32_t Seed = Pool.NextSeed++;
+		const float Lifetime = FERandom::GetRandomNumberInRange(Seed, RandomValueOfLifetime, Emitter.MinParticleLifetime, Emitter.MaxParticleLifetime);
+		const float Speed = FERandom::GetRandomNumberInRange(Seed, RandomValueOfSpeed, Emitter.MinStartSpeed, Emitter.MaxStartSpeed);
+		const glm::vec3 Direction = GetDirectionInCone(Emitter.StartDirection, Emitter.SpreadAngle,
+													   FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfAngleFromAxis),
+													   FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfAngleAroundAxis));
+
+		Pool.AddParticle(EmitterPosition, Direction * Speed, Lifetime, Seed);
 		Pool.SpawnAccumulator -= 1.0f;
 	}
+}
+
+void FEParticleSystem::DebugDrawPool(const FEParticlePool& Pool)
+{
+	const glm::vec3 LineColor = glm::vec3(1.0f, 0.61f, 0.72f);
+	const float LineWidth = 0.2f;
+	const float SecondsOfPathPerLine = 0.05f;
+	const float ShortestLineLength = 0.05f;
+
+	for (size_t i = 0; i < Pool.AliveCount; i++)
+	{
+		glm::vec3 LineOffset = Pool.Velocities[i] * SecondsOfPathPerLine;
+		const float LineLength = glm::length(LineOffset);
+		if (LineLength < ShortestLineLength)
+			LineOffset = LineLength > 0.0f ? LineOffset * (ShortestLineLength / LineLength) : glm::vec3(0.0f, ShortestLineLength, 0.0f);
+
+		RENDERER.DebugDrawLine(FELine(Pool.Positions[i], Pool.Positions[i] + LineOffset, LineColor, LineWidth));
+	}
+}
+
+bool FEParticleSystem::IsDebugDrawEnabled() const
+{
+	return bDebugDrawEnabled;
+}
+
+void FEParticleSystem::SetDebugDrawEnabled(const bool NewValue)
+{
+	bDebugDrawEnabled = NewValue;
 }
 
 void FEParticleSystem::DuplicateParticleComponent(FEEntity* SourceEntity, FEEntity* TargetEntity)

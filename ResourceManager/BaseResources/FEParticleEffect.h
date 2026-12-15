@@ -10,8 +10,12 @@ namespace FocalEngine
 
 		size_t MaxParticleCount = 1000;
 		float SpawnRate = 20.0f;
-		float ParticleLifetime = 1.0f;
-		glm::vec3 StartVelocity = glm::vec3(0.0f, 5.0f, 0.0f);
+		float MinParticleLifetime = 0.8f;
+		float MaxParticleLifetime = 1.2f;
+		glm::vec3 StartDirection = glm::vec3(0.0f, 1.0f, 0.0f);
+		float SpreadAngle = 20.0f;
+		float MinStartSpeed = 4.0f;
+		float MaxStartSpeed = 6.0f;
 		glm::vec3 Acceleration = glm::vec3(0.0f, -9.81f, 0.0f);
 	};
 

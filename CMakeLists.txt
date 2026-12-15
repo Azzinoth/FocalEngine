@@ -259,6 +259,7 @@ file(GLOB Core_SRC
 	"Core/FECoreIncludes.h"
 	"Core/FEObject.cpp"
 	"Core/FEObject.h"
+	"Core/FERandom.h"
 )
 
 # *************** COMPONENTS ***************
