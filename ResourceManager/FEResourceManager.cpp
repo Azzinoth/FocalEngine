@@ -6834,9 +6834,25 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 	Json::Value EmittersData(Json::arrayValue);
 	for (size_t i = 0; i < ParticleEffect->GetEmitterCount(); i++)
 	{
+		const FEParticleEmitter* Emitter = ParticleEffect->GetEmitter(i);
 		Json::Value EmitterData;
-		EmitterData["ID"] = UNIQUE_ID.ToString(ParticleEffect->GetEmitter(i)->ID);
-		EmitterData["Name"] = ParticleEffect->GetEmitter(i)->Name;
+		EmitterData["ID"] = UNIQUE_ID.ToString(Emitter->ID);
+		EmitterData["Name"] = Emitter->Name;
+
+		EmitterData["MaxParticleCount"] = Emitter->MaxParticleCount;
+		EmitterData["SpawnRate"] = Emitter->SpawnRate;
+		EmitterData["MinParticleLifetime"] = Emitter->MinParticleLifetime;
+		EmitterData["MaxParticleLifetime"] = Emitter->MaxParticleLifetime;
+		EmitterData["StartDirection"]["X"] = Emitter->StartDirection.x;
+		EmitterData["StartDirection"]["Y"] = Emitter->StartDirection.y;
+		EmitterData["StartDirection"]["Z"] = Emitter->StartDirection.z;
+		EmitterData["SpreadAngle"] = Emitter->SpreadAngle;
+		EmitterData["MinStartSpeed"] = Emitter->MinStartSpeed;
+		EmitterData["MaxStartSpeed"] = Emitter->MaxStartSpeed;
+		EmitterData["Acceleration"]["X"] = Emitter->Acceleration.x;
+		EmitterData["Acceleration"]["Y"] = Emitter->Acceleration.y;
+		EmitterData["Acceleration"]["Z"] = Emitter->Acceleration.z;
+
 		EmittersData.append(EmitterData);
 	}
 	Root["Emitters"] = EmittersData;
@@ -6854,9 +6870,39 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 	const Json::Value& EmittersData = Root["Emitters"];
 	for (Json::ArrayIndex i = 0; i < EmittersData.size(); i++)
 	{
+		const Json::Value& EmitterData = EmittersData[i];
 		FEParticleEmitter NewEmitter;
-		NewEmitter.ID = UNIQUE_ID.FromString(EmittersData[i]["ID"].asString());
-		NewEmitter.Name = EmittersData[i]["Name"].asString();
+		NewEmitter.ID = UNIQUE_ID.FromString(EmitterData["ID"].asString());
+		NewEmitter.Name = EmitterData["Name"].asString();
+
+		// Values that are missing in the file keep their defaults.
+		if (EmitterData.isMember("MaxParticleCount"))
+			NewEmitter.MaxParticleCount = static_cast<size_t>(EmitterData["MaxParticleCount"].asUInt64());
+
+		if (EmitterData.isMember("SpawnRate"))
+			NewEmitter.SpawnRate = EmitterData["SpawnRate"].asFloat();
+
+		if (EmitterData.isMember("MinParticleLifetime"))
+			NewEmitter.MinParticleLifetime = EmitterData["MinParticleLifetime"].asFloat();
+
+		if (EmitterData.isMember("MaxParticleLifetime"))
+			NewEmitter.MaxParticleLifetime = EmitterData["MaxParticleLifetime"].asFloat();
+
+		if (EmitterData.isMember("StartDirection"))
+			NewEmitter.StartDirection = glm::vec3(EmitterData["StartDirection"]["X"].asFloat(), EmitterData["StartDirection"]["Y"].asFloat(), EmitterData["StartDirection"]["Z"].asFloat());
+
+		if (EmitterData.isMember("SpreadAngle"))
+			NewEmitter.SpreadAngle = EmitterData["SpreadAngle"].asFloat();
+
+		if (EmitterData.isMember("MinStartSpeed"))
+			NewEmitter.MinStartSpeed = EmitterData["MinStartSpeed"].asFloat();
+
+		if (EmitterData.isMember("MaxStartSpeed"))
+			NewEmitter.MaxStartSpeed = EmitterData["MaxStartSpeed"].asFloat();
+
+		if (EmitterData.isMember("Acceleration"))
+			NewEmitter.Acceleration = glm::vec3(EmitterData["Acceleration"]["X"].asFloat(), EmitterData["Acceleration"]["Y"].asFloat(), EmitterData["Acceleration"]["Z"].asFloat());
+
 		NewParticleEffect->AddEmitter(NewEmitter);
 	}
 

@@ -2174,35 +2174,33 @@ void FERenderer::BeginFrameDebugLines()
 
 void FERenderer::EndFrameDebugLines()
 {
-	// Go through all lines and if debug dirty flag seen both start and end of frame, remove line.
+	// Lines that were seen at the start and at the end of a frame are removed, kept lines are moved to the front in one pass, so the array stays compact for rendering.
+	size_t KeptLineCount = 0;
 	for (size_t i = 0; i < static_cast<size_t>(DebugLineCounter); i++)
 	{
-		if (!DebugLinesDirtyFlags[i].bCurrentlyInUse)
+		FEDebugLineDirtyFlag& DirtyFlag = DebugLinesDirtyFlags[i];
+		if (DirtyFlag.bCurrentlyInUse && DirtyFlag.bSeenStartFrame && DirtyFlag.bSeenEndFrame)
 			continue;
 
-		if (DebugLinesDirtyFlags[i].bSeenStartFrame && DebugLinesDirtyFlags[i].bSeenEndFrame)
-		{
-			DebugLinesDirtyFlags[i].bSeenStartFrame = false;
-			DebugLinesDirtyFlags[i].bSeenEndFrame = false;
-			DebugLinesDirtyFlags[i].bCurrentlyInUse = false;
-			DebugLines[i] = FELine();
-			
-			// Also shift all lines after this one to the left by one.
-			// We need to keep lines array compact for rendering.
-			for (size_t j = i; j + 1 < static_cast<size_t>(DebugLineCounter); j++)
-			{
-				DebugLines[j] = DebugLines[j + 1];
-				DebugLinesDirtyFlags[j] = DebugLinesDirtyFlags[j + 1];
-			}
+		if (DirtyFlag.bCurrentlyInUse)
+			DirtyFlag.bSeenEndFrame = true;
 
-			DebugLineCounter--;
-			i--;
-		}
-		else
+		if (KeptLineCount != i)
 		{
-			DebugLinesDirtyFlags[i].bSeenEndFrame = true;
+			DebugLines[KeptLineCount] = DebugLines[i];
+			DebugLinesDirtyFlags[KeptLineCount] = DirtyFlag;
 		}
+
+		KeptLineCount++;
 	}
+
+	for (size_t i = KeptLineCount; i < static_cast<size_t>(DebugLineCounter); i++)
+	{
+		DebugLines[i] = FELine();
+		DebugLinesDirtyFlags[i] = FEDebugLineDirtyFlag();
+	}
+
+	DebugLineCounter = static_cast<int>(KeptLineCount);
 }
 
 void FERenderer::UpdateShadersForCamera(FECameraRenderingData* CameraData)
