@@ -125,21 +125,21 @@ void FEParticleSystem::IndividualUpdate(FEEntity* Entity, const float DeltaTime)
 		}
 	}
 
-	const glm::vec3 EmitterPosition = Entity->GetComponent<FETransformComponent>().GetPosition(FE_WORLD_SPACE);
+	const glm::mat4 EmitterWorldMatrix = Entity->GetComponent<FETransformComponent>().GetWorldMatrix();
 	ParticleComponent.PlaybackTime += DeltaTime;
 
 	for (size_t i = 0; i < ParticleEffect->GetEmitterCount(); i++)
 	{
 		FEParticleEmitter* Emitter = ParticleEffect->GetEmitter(i);
 		FEParticlePool& Pool = ParticleComponent.EmitterPools[Emitter->ID];
-		UpdatePool(Pool, *Emitter, EmitterPosition, DeltaTime);
+		UpdatePool(Pool, *Emitter, EmitterWorldMatrix, DeltaTime);
 
 		if (bDebugDrawEnabled)
 			DebugDrawPool(Pool);
 	}
 }
 
-void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::vec3& EmitterPosition, const float DeltaTime)
+void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix, const float DeltaTime)
 {
 	if (Pool.GetCapacity() != Emitter.MaxParticleCount)
 		Pool.SetCapacity(Emitter.MaxParticleCount);
@@ -172,7 +172,11 @@ void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter&
 													   FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfAngleFromAxis),
 													   FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfAngleAroundAxis));
 
-		Pool.AddParticle(EmitterPosition + OffsetInShape, Direction * Speed, Lifetime, Seed);
+		// Shape and direction follow position, rotation and scale of the entity, speed does not depend on its scale.
+		const glm::vec3 SpawnPosition = glm::vec3(EmitterWorldMatrix * glm::vec4(OffsetInShape, 1.0f));
+		const glm::vec3 WorldDirection = GetDirectionOrUp(glm::mat3(EmitterWorldMatrix) * Direction);
+
+		Pool.AddParticle(SpawnPosition, WorldDirection * Speed, Lifetime, Seed);
 		Pool.SpawnAccumulator -= 1.0f;
 	}
 }
