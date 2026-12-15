@@ -32,10 +32,19 @@ namespace FocalEngine
 
 		FEParticleEffect* GetParticleEffect() const;
 		void SetParticleEffect(FEParticleEffect* NewParticleEffect);
+
+		void Restart();
+		double GetPlaybackTime() const;
+
+		float GetPlaybackSpeed() const;
+		void SetPlaybackSpeed(float NewValue);
+
+		size_t GetAliveParticleCount(const FEUUID& EmitterID) const;
 	private:
 		FEParticleEffect* ParticleEffect = nullptr;
 
 		std::unordered_map<FEUUID, FEParticlePool> EmitterPools;
 		double PlaybackTime = 0.0;
+		float PlaybackSpeed = 1.0f;
 	};
 }

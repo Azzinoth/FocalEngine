@@ -54,7 +54,7 @@ void FEParticleSystem::Update(const double DeltaTime)
 			if (Entity == nullptr || !Entity->HasComponent<FEParticleComponent>())
 				continue;
 
-			IndividualUpdate(Entity, DeltaTimeInSeconds);
+			IndividualUpdate(Entity, DeltaTimeInSeconds * Entity->GetComponent<FEParticleComponent>().PlaybackSpeed);
 		}
 	}
 }

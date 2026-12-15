@@ -70,6 +70,32 @@ void FEParticleComponent::SetParticleEffect(FEParticleEffect* NewParticleEffect)
 		return;
 
 	ParticleEffect = NewParticleEffect;
+	Restart();
+}
+
+void FEParticleComponent::Restart()
+{
 	EmitterPools.clear();
 	PlaybackTime = 0.0;
+}
+
+double FEParticleComponent::GetPlaybackTime() const
+{
+	return PlaybackTime;
+}
+
+float FEParticleComponent::GetPlaybackSpeed() const
+{
+	return PlaybackSpeed;
+}
+
+void FEParticleComponent::SetPlaybackSpeed(const float NewValue)
+{
+	PlaybackSpeed = std::max(NewValue, 0.0f);
+}
+
+size_t FEParticleComponent::GetAliveParticleCount(const FEUUID& EmitterID) const
+{
+	const auto PoolIterator = EmitterPools.find(EmitterID);
+	return PoolIterator == EmitterPools.end() ? 0 : PoolIterator->second.AliveCount;
 }
