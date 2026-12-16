@@ -248,6 +248,8 @@ namespace FocalEngine
 		GLenum DebugLinesBuffer = 0;
 		void RenderDebugLines(FEScene* CurrentScene, FEEntity* MainCameraEntity, FECameraRenderingData* CurrentCameraRenderingData);
 
+		void RenderParticles(FEScene* CurrentScene, FEEntity* MainCameraEntity);
+
 		glm::dvec3 MouseRay = glm::dvec3(0.0);
 
 		FEShader* ShaderToForce = nullptr;

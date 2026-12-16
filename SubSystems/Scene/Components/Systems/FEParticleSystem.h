@@ -30,7 +30,7 @@ namespace FocalEngine
 		void Render(FEEntity* Entity, FEEntity* Camera);
 		void RenderPool(const FEParticlePool& Pool);
 
-		bool bDebugDrawEnabled = true;
+		bool bDebugDrawEnabled = false;
 		void DebugDrawPool(const FEParticlePool& Pool);
 
 		static void DuplicateParticleComponent(FEEntity* SourceEntity, FEEntity* TargetEntity);

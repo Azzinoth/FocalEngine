@@ -706,6 +706,8 @@ void FERenderer::SimplifiedRender(FEScene* CurrentScene, FEEntity* MainCameraEnt
 		ComputeShaderPointClouds.push_back(Entity);
 	}
 
+	RenderParticles(CurrentScene, MainCameraEntity);
+
 	CurrentCameraRenderingData->SceneToTextureFB->UnBind();
 
 	// After the usual rendering is complete, we need to render point clouds using compute shaders.
@@ -1444,6 +1446,8 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 		// Only one sky dome is supported.
 		break;
 	}
+
+	RenderParticles(CurrentScene, MainCameraEntity);
 	// ********* RENDER SCENE END *********
 	CurrentCameraRenderingData->SceneToTextureFB->UnBind();
 
@@ -1735,6 +1739,27 @@ void FERenderer::RenderDebugLines(FEScene* CurrentScene, FEEntity* MainCameraEnt
 	FE_GL_ERROR(glBindVertexArray(0));
 
 	LINE_SYSTEM.InstancedLineShader->Stop();
+}
+
+void FERenderer::RenderParticles(FEScene* CurrentScene, FEEntity* MainCameraEntity)
+{
+	// Additive blending, alpha of the scene is kept. Particles are hidden by geometry in front of them, but do not write depth.
+	FE_GL_ERROR(glEnable(GL_BLEND));
+	FE_GL_ERROR(glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE));
+	FE_GL_ERROR(glDepthMask(GL_FALSE));
+
+	entt::basic_view ParticlesView = CurrentScene->Registry.view<FEParticleComponent, FETransformComponent>();
+	for (auto [EnTTEntity, ParticleComponent, TransformComponent] : ParticlesView.each())
+	{
+		FEEntity* Entity = CurrentScene->GetEntityByEnTT(EnTTEntity);
+		if (Entity == nullptr || !Entity->IsVisible())
+			continue;
+
+		PARTICLE_SYSTEM.Render(Entity, MainCameraEntity);
+	}
+
+	FE_GL_ERROR(glDepthMask(GL_TRUE));
+	FE_GL_ERROR(glDisable(GL_BLEND));
 }
 
 void FERenderer::Render(FEScene* CurrentScene)
