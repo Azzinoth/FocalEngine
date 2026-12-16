@@ -3,9 +3,16 @@
 
 namespace FocalEngine
 {
+	struct FEParticleInstanceData
+	{
+		glm::vec4 PositionAndSize;
+		glm::vec4 Color;
+	};
+
 	class FOCAL_ENGINE_API FEParticleSystem
 	{
 		friend class FEngine;
+		friend class FERenderer;
 
 		SINGLETON_PRIVATE_PART(FEParticleSystem)
 
@@ -14,6 +21,14 @@ namespace FocalEngine
 		void UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix, float DeltaTime);
 
 		FEShader* ParticleShader = nullptr;
+		GLuint ParticleVAO = 0;
+		GLuint QuadCornerBuffer = 0;
+		GLuint InstanceBuffer = 0;
+		std::vector<FEParticleInstanceData> InstanceData;
+
+		void InitializeRenderingBuffers();
+		void Render(FEEntity* Entity, FEEntity* Camera);
+		void RenderPool(const FEParticlePool& Pool);
 
 		bool bDebugDrawEnabled = true;
 		void DebugDrawPool(const FEParticlePool& Pool);

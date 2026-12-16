@@ -21,9 +21,44 @@ FEParticleSystem::FEParticleSystem()
 																	   nullptr, nullptr, nullptr, nullptr,
 																	   FEEngineResourceIDs::ParticleShader);
 	RESOURCE_MANAGER.SetTagInternal(ParticleShader, ENGINE_RESOURCE_TAG);
+
+	InitializeRenderingBuffers();
 }
 
 FEParticleSystem::~FEParticleSystem() {}
+
+void FEParticleSystem::InitializeRenderingBuffers()
+{
+	// Corners of a quad as a triangle strip, the same for every particle.
+	const float QuadCorners[] = {
+		-1.0f, -1.0f,
+		 1.0f, -1.0f,
+		-1.0f,  1.0f,
+		 1.0f,  1.0f
+	};
+
+	FE_GL_ERROR(glGenVertexArrays(1, &ParticleVAO));
+	FE_GL_ERROR(glBindVertexArray(ParticleVAO));
+
+	FE_GL_ERROR(glGenBuffers(1, &QuadCornerBuffer));
+	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, QuadCornerBuffer));
+	FE_GL_ERROR(glBufferData(GL_ARRAY_BUFFER, sizeof(QuadCorners), QuadCorners, GL_STATIC_DRAW));
+	FE_GL_ERROR(glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr));
+	FE_GL_ERROR(glEnableVertexAttribArray(0));
+
+	// Divisor 1: these inputs move to the next element once per particle, not once per corner.
+	FE_GL_ERROR(glGenBuffers(1, &InstanceBuffer));
+	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, InstanceBuffer));
+	FE_GL_ERROR(glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, PositionAndSize))));
+	FE_GL_ERROR(glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, Color))));
+	FE_GL_ERROR(glEnableVertexAttribArray(1));
+	FE_GL_ERROR(glEnableVertexAttribArray(2));
+	FE_GL_ERROR(glVertexAttribDivisor(1, 1));
+	FE_GL_ERROR(glVertexAttribDivisor(2, 1));
+
+	FE_GL_ERROR(glBindVertexArray(0));
+	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
+}
 
 static const uint32_t RandomValueOfLifetime = 0;
 static const uint32_t RandomValueOfSpeed = 1;
@@ -203,6 +238,54 @@ void FEParticleSystem::DebugDrawPool(const FEParticlePool& Pool)
 
 		RENDERER.DebugDrawLine(FELine(Pool.Positions[i], Pool.Positions[i] + LineOffset, LineColor, LineWidth));
 	}
+}
+
+void FEParticleSystem::Render(FEEntity* Entity, FEEntity* Camera)
+{
+	FEParticleComponent& ParticleComponent = Entity->GetComponent<FEParticleComponent>();
+	FEParticleEffect* ParticleEffect = ParticleComponent.GetParticleEffect();
+	if (ParticleEffect == nullptr)
+		return;
+
+	FECameraComponent& CameraComponent = Camera->GetComponent<FECameraComponent>();
+	ParticleShader->Start();
+	ParticleShader->UpdateUniformData("FEViewMatrix", CameraComponent.GetViewMatrix());
+	ParticleShader->UpdateUniformData("FEProjectionMatrix", CameraComponent.GetProjectionMatrix());
+	ParticleShader->LoadUniformsDataToGPU();
+
+	FE_GL_ERROR(glBindVertexArray(ParticleVAO));
+	// Emitters are drawn in their order in the effect.
+	for (size_t i = 0; i < ParticleEffect->GetEmitterCount(); i++)
+	{
+		const auto PoolIterator = ParticleComponent.EmitterPools.find(ParticleEffect->GetEmitter(i)->ID);
+		if (PoolIterator == ParticleComponent.EmitterPools.end() || PoolIterator->second.AliveCount == 0)
+			continue;
+
+		RenderPool(PoolIterator->second);
+	}
+	FE_GL_ERROR(glBindVertexArray(0));
+
+	ParticleShader->Stop();
+}
+
+void FEParticleSystem::RenderPool(const FEParticlePool& Pool)
+{
+	const float ParticleSize = 0.2f;
+	const glm::vec4 ParticleColor = glm::vec4(1.0f, 0.61f, 0.72f, 1.0f);
+
+	InstanceData.resize(Pool.AliveCount);
+	for (size_t i = 0; i < Pool.AliveCount; i++)
+	{
+		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[i], ParticleSize);
+		InstanceData[i].Color = ParticleColor;
+	}
+
+	// New storage on every upload, so the driver does not wait for the GPU to finish the previous draw from this buffer.
+	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, InstanceBuffer));
+	FE_GL_ERROR(glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(Pool.AliveCount * sizeof(FEParticleInstanceData)), InstanceData.data(), GL_STREAM_DRAW));
+	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
+
+	FE_GL_ERROR(glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(Pool.AliveCount)));
 }
 
 bool FEParticleSystem::IsDebugDrawEnabled() const
