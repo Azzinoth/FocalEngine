@@ -31,6 +31,7 @@ namespace FocalEngine
 		inline constexpr FEUUID TerrainLayersNormalizeShader = FEUUID::from_string("4e0c43d3-9073-539e-a315-53fa58bb608c").value();
 		inline constexpr FEUUID PhongShader = FEUUID::from_string("1d971bac-13ea-510b-aba9-dcfe7956285f").value();
 		inline constexpr FEUUID InstancedLineShader = FEUUID::from_string("1824a7e6-8f04-5648-8069-e24970caa7b7").value();
+		inline constexpr FEUUID ParticleShader = FEUUID::from_string("cb440bd7-6801-5f21-91f9-e6c78df3af67").value();
 		inline constexpr FEUUID SkyDomeShader = FEUUID::from_string("3bc9cee1-3c7c-5ca1-b645-792d9c6498ea").value();
 		inline constexpr FEUUID VirtualUICanvasShader = FEUUID::from_string("4fbcc234-75b8-562d-995d-5986074ca936").value();
 		inline constexpr FEUUID VolumetricShaderBasic = FEUUID::from_string("5c214c2c-2b48-521b-b2ed-a35cd57a2ef5").value();

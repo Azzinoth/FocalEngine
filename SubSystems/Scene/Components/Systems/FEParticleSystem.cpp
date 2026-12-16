@@ -15,6 +15,12 @@ FEParticleSystem::FEParticleSystem()
 	COMPONENTS_TOOL.RegisterComponentToJsonFunction<FEParticleComponent>(ParticleComponentToJson);
 	COMPONENTS_TOOL.RegisterComponentFromJsonFunction<FEParticleComponent>(ParticleComponentFromJson);
 	COMPONENTS_TOOL.RegisterComponentDuplicateFunction<FEParticleComponent>(DuplicateParticleComponent);
+
+	ParticleShader = RESOURCE_MANAGER.CreateShader("FEParticleShader", RESOURCE_MANAGER.LoadGLSL((RESOURCE_MANAGER.EngineFolder + "CoreExtensions//StandardMaterial//ParticleMaterial//FE_Particle_VS.glsl")).c_str(),
+																	   RESOURCE_MANAGER.LoadGLSL((RESOURCE_MANAGER.EngineFolder + "CoreExtensions//StandardMaterial//ParticleMaterial//FE_Particle_FS.glsl")).c_str(),
+																	   nullptr, nullptr, nullptr, nullptr,
+																	   FEEngineResourceIDs::ParticleShader);
+	RESOURCE_MANAGER.SetTagInternal(ParticleShader, ENGINE_RESOURCE_TAG);
 }
 
 FEParticleSystem::~FEParticleSystem() {}

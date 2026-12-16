@@ -76,6 +76,11 @@ file(GLOB InstancedLineMaterial_SRC
 	"CoreExtensions/StandardMaterial/InstancedLineMaterial/FE_InstancedLine_VS.glsl"
 )
 
+file(GLOB ParticleMaterial_SRC
+	"CoreExtensions/StandardMaterial/ParticleMaterial/FE_Particle_FS.glsl"
+	"CoreExtensions/StandardMaterial/ParticleMaterial/FE_Particle_VS.glsl"
+)
+
 file(GLOB PBRMaterial_SRC
 	"CoreExtensions/StandardMaterial/PBRMaterial/FE_PBR_FS.glsl"
 	"CoreExtensions/StandardMaterial/PBRMaterial/FE_PBR_FS_DEFERRED.glsl"
@@ -437,6 +442,7 @@ list(APPEND ALL_SOURCE_FILES
 			${TEST_SOURCE_FILES}
 			${source_SRC}
 			${InstancedLineMaterial_SRC}
+			${ParticleMaterial_SRC}
 			${PBRMaterial_SRC}
 			${PhongMaterial_SRC}
 			${ShadowMapMaterial_SRC}
@@ -640,6 +646,7 @@ source_group("Source Files" FILES ${source_SRC})
 source_group("Source Files/Core" FILES ${Core_SRC})
 source_group("Source Files/Core/Geometry" FILES ${Geometry_SRC})
 source_group("Source Files/CoreExtensions/Materials/InstancedLineMaterial" FILES ${InstancedLineMaterial_SRC})
+source_group("Source Files/CoreExtensions/Materials/ParticleMaterial" FILES ${ParticleMaterial_SRC})
 source_group("Source Files/CoreExtensions/Materials/PBRMaterial" FILES ${PBRMaterial_SRC})
 source_group("Source Files/CoreExtensions/Materials/PhongMaterial" FILES ${PhongMaterial_SRC})
 source_group("Source Files/CoreExtensions/Materials/ShadowMapMaterial" FILES ${ShadowMapMaterial_SRC})

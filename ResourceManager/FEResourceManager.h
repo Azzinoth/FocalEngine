@@ -60,6 +60,7 @@ namespace FocalEngine
 		friend class FEPointCloudSystem;
 		friend class FELineSystem;
 		friend class FEVolumeSystem;
+		friend class FEParticleSystem;
 	public:
 		SINGLETON_PUBLIC_PART(FEResourceManager)
 
