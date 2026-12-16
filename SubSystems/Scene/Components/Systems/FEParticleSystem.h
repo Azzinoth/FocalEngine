@@ -28,7 +28,7 @@ namespace FocalEngine
 
 		void InitializeRenderingBuffers();
 		void Render(FEEntity* Entity, FEEntity* Camera);
-		void RenderPool(const FEParticlePool& Pool);
+		void RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter);
 
 		bool bDebugDrawEnabled = false;
 		void DebugDrawPool(const FEParticlePool& Pool);

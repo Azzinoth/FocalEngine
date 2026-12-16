@@ -257,27 +257,25 @@ void FEParticleSystem::Render(FEEntity* Entity, FEEntity* Camera)
 	// Emitters are drawn in their order in the effect.
 	for (size_t i = 0; i < ParticleEffect->GetEmitterCount(); i++)
 	{
-		const auto PoolIterator = ParticleComponent.EmitterPools.find(ParticleEffect->GetEmitter(i)->ID);
+		const FEParticleEmitter* Emitter = ParticleEffect->GetEmitter(i);
+		const auto PoolIterator = ParticleComponent.EmitterPools.find(Emitter->ID);
 		if (PoolIterator == ParticleComponent.EmitterPools.end() || PoolIterator->second.AliveCount == 0)
 			continue;
 
-		RenderPool(PoolIterator->second);
+		RenderPool(PoolIterator->second, *Emitter);
 	}
 	FE_GL_ERROR(glBindVertexArray(0));
 
 	ParticleShader->Stop();
 }
 
-void FEParticleSystem::RenderPool(const FEParticlePool& Pool)
+void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter)
 {
-	const float ParticleSize = 0.2f;
-	const glm::vec4 ParticleColor = glm::vec4(1.0f, 0.61f, 0.72f, 1.0f);
-
 	InstanceData.resize(Pool.AliveCount);
 	for (size_t i = 0; i < Pool.AliveCount; i++)
 	{
-		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[i], ParticleSize);
-		InstanceData[i].Color = ParticleColor;
+		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[i], Emitter.StartSize);
+		InstanceData[i].Color = Emitter.StartColor;
 	}
 
 	// New storage on every upload, so the driver does not wait for the GPU to finish the previous draw from this buffer.
