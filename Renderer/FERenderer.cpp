@@ -617,28 +617,7 @@ void FERenderer::SimplifiedRender(FEScene* CurrentScene, FEEntity* MainCameraEnt
 		}
 	}
 
-	entt::basic_view LinesView = CurrentScene->Registry.view<FELineComponent, FETransformComponent>();
-	for (auto [EnTTEntity, LineComponent, TransformComponent] : LinesView.each())
-	{
-		FEEntity* Entity = CurrentScene->GetEntityByEnTT(EnTTEntity);
-		if (Entity == nullptr)
-			continue;
-
-		if (BeforeRenderCallbacks.find(Entity->GetID()) != BeforeRenderCallbacks.end())
-		{
-			std::vector<std::function<void(FEEntity*)>>& Callbacks = BeforeRenderCallbacks[Entity->GetID()];
-			for (const auto& ExistingCallback : Callbacks)
-			{
-				if (ExistingCallback != nullptr)
-					ExistingCallback(Entity);
-			}
-		}
-
-		SetEntityForRendering(Entity);
-		LINE_SYSTEM.Render(Entity, MainCameraEntity);
-	}
-
-	RenderDebugLines(CurrentScene, MainCameraEntity, CurrentCameraRenderingData);
+	RenderLines(CurrentScene, MainCameraEntity, CurrentCameraRenderingData);
 
 	entt::basic_view VirtualUIView = CurrentScene->Registry.view<FEVirtualUIComponent, FETransformComponent>();
 	for (auto [EnTTEntity, VirtualUIComponent, TransformComponent] : VirtualUIView.each())
@@ -1399,29 +1378,6 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 	// Could impact depth pyramid construction( min vs max ).
 	glDepthFunc(GL_LESS);
 
-	entt::basic_view LinesView = CurrentScene->Registry.view<FELineComponent, FETransformComponent>();
-	for (auto [EnTTEntity, LineComponent, TransformComponent] : LinesView.each())
-	{
-		FEEntity* Entity = CurrentScene->GetEntityByEnTT(EnTTEntity);
-		if (Entity == nullptr)
-			continue;
-
-		if (BeforeRenderCallbacks.find(Entity->GetID()) != BeforeRenderCallbacks.end())
-		{
-			std::vector<std::function<void(FEEntity*)>>& Callbacks = BeforeRenderCallbacks[Entity->GetID()];
-			for (const auto& ExistingCallback : Callbacks)
-			{
-				if (ExistingCallback != nullptr)
-					ExistingCallback(Entity);
-			}
-		}
-
-		SetEntityForRendering(Entity);
-		LINE_SYSTEM.Render(Entity, MainCameraEntity);
-	}
-
-	RenderDebugLines(CurrentScene, MainCameraEntity, CurrentCameraRenderingData);
-
 	// ********* RENDER SKY *********
 	entt::basic_view SkyDomeView = CurrentScene->Registry.view<FESkyDomeComponent, FETransformComponent>();
 	for (auto [EnTTEntity, SkyDomeComponent, TransformComponent] : SkyDomeView.each())
@@ -1447,6 +1403,7 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 		break;
 	}
 
+	RenderLines(CurrentScene, MainCameraEntity, CurrentCameraRenderingData);
 	RenderParticles(CurrentScene, MainCameraEntity);
 	// ********* RENDER SCENE END *********
 	CurrentCameraRenderingData->SceneToTextureFB->UnBind();
@@ -1705,6 +1662,37 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 	// **************************** DEPTH PYRAMID END ****************************
 }
 
+void FERenderer::RenderLines(FEScene* CurrentScene, FEEntity* MainCameraEntity, FECameraRenderingData* CurrentCameraRenderingData)
+{
+	FE_GL_ERROR(glEnable(GL_BLEND));
+	FE_GL_ERROR(glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE));
+
+	entt::basic_view LinesView = CurrentScene->Registry.view<FELineComponent, FETransformComponent>();
+	for (auto [EnTTEntity, LineComponent, TransformComponent] : LinesView.each())
+	{
+		FEEntity* Entity = CurrentScene->GetEntityByEnTT(EnTTEntity);
+		if (Entity == nullptr)
+			continue;
+
+		if (BeforeRenderCallbacks.find(Entity->GetID()) != BeforeRenderCallbacks.end())
+		{
+			std::vector<std::function<void(FEEntity*)>>& Callbacks = BeforeRenderCallbacks[Entity->GetID()];
+			for (const auto& ExistingCallback : Callbacks)
+			{
+				if (ExistingCallback != nullptr)
+					ExistingCallback(Entity);
+			}
+		}
+
+		SetEntityForRendering(Entity);
+		LINE_SYSTEM.Render(Entity, MainCameraEntity);
+	}
+
+	RenderDebugLines(CurrentScene, MainCameraEntity, CurrentCameraRenderingData);
+
+	FE_GL_ERROR(glDisable(GL_BLEND));
+}
+
 void FERenderer::RenderDebugLines(FEScene* CurrentScene, FEEntity* MainCameraEntity, FECameraRenderingData* CurrentCameraRenderingData)
 {
 	if (DebugLineCounter == 0)
@@ -1721,7 +1709,8 @@ void FERenderer::RenderDebugLines(FEScene* CurrentScene, FEEntity* MainCameraEnt
 	LINE_SYSTEM.InstancedLineShader->UpdateUniformData("FEViewMatrix", CurrentCameraComponent.GetViewMatrix());
 	glm::mat4 IdentityMatrix(1.0f);
 	LINE_SYSTEM.InstancedLineShader->UpdateUniformData("FEWorldMatrix", IdentityMatrix);
-	LINE_SYSTEM.InstancedLineShader->UpdateUniformData("resolution", glm::vec2(CurrentCameraRenderingData->SceneToTextureFB->GetWidth(), CurrentCameraRenderingData->SceneToTextureFB->GetHeight()));
+	LINE_SYSTEM.InstancedLineShader->UpdateUniformData("Resolution", glm::vec2(CurrentCameraRenderingData->SceneToTextureFB->GetWidth(), CurrentCameraRenderingData->SceneToTextureFB->GetHeight()));
+	LINE_SYSTEM.InstancedLineShader->UpdateUniformData("RenderScale", CurrentCameraComponent.GetRenderScale());
 	LINE_SYSTEM.InstancedLineShader->LoadUniformsDataToGPU();
 
 	FE_GL_ERROR(glBindVertexArray(DebugLinesVAO));

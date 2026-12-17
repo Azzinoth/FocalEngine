@@ -1,32 +1,66 @@
-layout (location = 0) in vec3 position;
-layout (location = 1) in vec3 pointA;
-layout (location = 2) in vec3 pointB;
-layout (location = 3) in vec3 color;
-layout (location = 4) in float width;
-
-uniform vec2 resolution;
+// X is 0 for the start of the line and 1 for its end, Y is the side of the line.
+layout (location = 0) in vec3 Corner;
+layout (location = 1) in vec3 StartPoint;
+layout (location = 2) in vec3 EndPoint;
+layout (location = 3) in vec3 Color;
+layout (location = 4) in float Width;
 
 @WorldMatrix@
 @ViewMatrix@
 @ProjectionMatrix@
 
-out vec3 lineColor;
+uniform vec2 Resolution;
+uniform float RenderScale;
 
-void main()
+flat out vec3 LineColor;
+flat out float HalfWidthInPixels;
+flat out float LengthInPixels;
+// X is along the line from its start, Y is across the line from its middle.
+noperspective out vec2 PositionInLineInPixels;
+
+void main(void)
 {
-	lineColor = color;
+	LineColor = Color;
+	HalfWidthInPixels = Width * 10.0 * RenderScale * 0.5;
 
-	vec4 clip0 = FEProjectionMatrix * FEViewMatrix * FEWorldMatrix * vec4(pointA, 1.0);
-	vec4 clip1 = FEProjectionMatrix * FEViewMatrix * FEWorldMatrix * vec4(pointB, 1.0);
+	vec3 Start = (FEViewMatrix * FEWorldMatrix * vec4(StartPoint, 1.0)).xyz;
+	vec3 End = (FEViewMatrix * FEWorldMatrix * vec4(EndPoint, 1.0)).xyz;
 
-	vec2 screen0 = resolution * (0.5 * clip0.xy/clip0.w + 0.5);
-	vec2 screen1 = resolution * (0.5 * clip1.xy/clip1.w + 0.5);
-	vec2 xBasis = normalize(screen1 - screen0);
-	vec2 yBasis = vec2(-xBasis.y, xBasis.x);
+	// Part of the line that is closer than the near plane is cut off.
+	float NearZ = FEProjectionMatrix[3][2] / (1.0 - FEProjectionMatrix[2][2]);
+	if (Start.z > NearZ && End.z > NearZ)
+	{
+		gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+		return;
+	}
 
-	vec2 pt0 = screen0 + (width * 10.0) * (position.x * xBasis + position.y * yBasis);
-	vec2 pt1 = screen1 + (width * 10.0) * (position.x * xBasis + position.y * yBasis);
-	vec2 pt = mix(pt0, pt1, position.z);
-	vec4 clip = mix(clip0, clip1, position.z);
-	gl_Position = vec4(clip.w * (2.0 * pt/resolution - 1.0), clip.z, clip.w);
+	if (Start.z > NearZ)
+	{
+		Start = mix(Start, End, (NearZ - Start.z) / (End.z - Start.z));
+	}
+	else if (End.z > NearZ)
+	{
+		End = mix(End, Start, (NearZ - End.z) / (Start.z - End.z));
+	}
+
+	vec4 StartInClipSpace = FEProjectionMatrix * vec4(Start, 1.0);
+	vec4 EndInClipSpace = FEProjectionMatrix * vec4(End, 1.0);
+	vec2 StartInPixels = StartInClipSpace.xy / StartInClipSpace.w * Resolution * 0.5;
+	vec2 EndInPixels = EndInClipSpace.xy / EndInClipSpace.w * Resolution * 0.5;
+
+	LengthInPixels = length(EndInPixels - StartInPixels);
+	vec2 Along = LengthInPixels > 0.001 ? (EndInPixels - StartInPixels) / LengthInPixels : vec2(1.0, 0.0);
+	vec2 Across = vec2(-Along.y, Along.x);
+
+	// Quad is one pixel larger than the line, to have place for smooth edges.
+	float Extent = max(HalfWidthInPixels, 0.5) + 1.0;
+	bool bIsEnd = Corner.x > 0.5;
+	PositionInLineInPixels = vec2(bIsEnd ? LengthInPixels + Extent : -Extent, Corner.y > 0.0 ? Extent : -Extent);
+	vec2 CornerInPixels = StartInPixels + Along * PositionInLineInPixels.x + Across * PositionInLineInPixels.y;
+
+	// Quad faces the camera, so a part of a line that lies on a tilted surface would be inside that surface. To prevent it line is drawn a little closer to the camera.
+	float PixelSizeAtUnitDistance = 2.0 / (Resolution.y * FEProjectionMatrix[1][1]);
+	float PullToCamera = min(Extent * PixelSizeAtUnitDistance * 4.0, 0.02);
+	vec4 PulledInClipSpace = FEProjectionMatrix * vec4((bIsEnd ? End : Start) * (1.0 - PullToCamera), 1.0);
+	gl_Position = vec4(CornerInPixels / (Resolution * 0.5) * PulledInClipSpace.w, PulledInClipSpace.zw);
 }

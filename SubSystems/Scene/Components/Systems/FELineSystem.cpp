@@ -150,7 +150,8 @@ bool FELineSystem::RenderLineComponent(FETransformComponent& TransformComponent,
 	InstancedLineShader->UpdateUniformData("FEProjectionMatrix", CurrentCameraComponent.GetProjectionMatrix());
 	InstancedLineShader->UpdateUniformData("FEViewMatrix", CurrentCameraComponent.GetViewMatrix());
 	InstancedLineShader->UpdateUniformData("FEWorldMatrix", TransformComponent.GetWorldMatrix());
-	InstancedLineShader->UpdateUniformData("resolution", glm::vec2(CurrentCameraViewport->GetWidth(), CurrentCameraViewport ->GetHeight()));
+	InstancedLineShader->UpdateUniformData("Resolution", glm::vec2(CurrentCameraComponent.GetRenderTargetWidth(), CurrentCameraComponent.GetRenderTargetHeight()));
+	InstancedLineShader->UpdateUniformData("RenderScale", CurrentCameraComponent.GetRenderScale());
 	InstancedLineShader->LoadUniformsDataToGPU();
 
 	FE_GL_ERROR(glBindVertexArray(LineCollection->GetVaoID()));
