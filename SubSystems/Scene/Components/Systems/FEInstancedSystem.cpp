@@ -1534,7 +1534,7 @@ void FEInstancedSystem::ForceUpdateAABB(FEEntity* Entity)
 		InstancedComponent.InstancedElementsData[CurrentBufferIndex]->AllInstancesAABB = FEAABB();
 
 		auto& InstancedElementData = InstancedComponent.InstancedElementsData[CurrentBufferIndex];
-		FEAABB& MeshAABB = GameModelComponent.GetGameModel()->GetMesh()->GetAABB();
+		FEAABB MeshAABB = GameModelComponent.GetGameModel()->GetMesh()->GetAABB();
 		glm::vec3 Position = TransformComponent.GetPosition();
 		for (size_t i = 0; i < InstancedComponent.InstanceCount; i++)
 		{

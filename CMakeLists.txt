@@ -9,7 +9,7 @@ add_definitions(-D_UNICODE)
 
 # set the project name
 project(FocalEngine)
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if(MSVC)
@@ -725,13 +725,5 @@ if(NOT ENGINE_HEADERS_ONLY)
 		)
 	endif()
 
-	add_custom_command(TARGET FocalEngine PRE_BUILD
-    COMMAND ${CMAKE_COMMAND}
-        -D PROJECT_VERSION_PREFIX=FOCAL_ENGINE_
-        -D PROJECT_VERSION_MAJOR=0
-        -D PROJECT_VERSION_MINOR=3
-        -D PROJECT_VERSION_PATCH=0
-        -D PROJECT_VERSION_DIR=${CMAKE_CURRENT_SOURCE_DIR}/Core/VersionInfo
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/Core/VersionInfo/UpdateProjectVersion.cmake
-	)
+	fe_add_version_info(FocalEngine FOCAL_ENGINE_ 0.3.0 ${CMAKE_CURRENT_SOURCE_DIR}/Core/VersionInfo)
 endif()

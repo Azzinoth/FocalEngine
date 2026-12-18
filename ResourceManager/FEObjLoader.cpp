@@ -212,7 +212,8 @@ void FEObjLoader::ReadFile(const char* FileName)
 	{
 		if (FileContent[i] == '\n')
 		{
-			ReadLine(std::stringstream(FileContent.substr(LineStart, i - LineStart)), LoadedObjects.back());
+			std::stringstream LineStream(FileContent.substr(LineStart, i - LineStart));
+			ReadLine(LineStream, LoadedObjects.back());
 			LineStart = i + 1;
 		}
 	}

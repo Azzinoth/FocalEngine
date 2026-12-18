@@ -600,7 +600,7 @@ bool FENativeScriptSystem::ActivateNativeScriptModule(const FEUUID& ModuleID)
 // Script DLLs capture their own build version at compile time, allowing the
 // engine to detect version mismatches when loading them at runtime.
 #include "Core/VersionInfo/FOCAL_ENGINE_Version.h"
-#include "Core/VersionInfo/FEVersionInfo.h"
+#include "SubSystems/FEBasicApplication/VersionInfo/FEVersionInfo.h"
 FE_DEFINE_VERSION_INFO(FOCAL_ENGINE_)
 
 bool FENativeScriptSystem::ActivateNativeScriptModule(FENativeScriptModule* Module)

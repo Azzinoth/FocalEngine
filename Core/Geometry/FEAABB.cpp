@@ -580,7 +580,7 @@ FEAABB FEAABB::Transform(const glm::mat4 TransformMatrix)
 	return Result;
 }
 
-FEAABB FEAABB::Merge(FEAABB& Other)
+FEAABB FEAABB::Merge(const FEAABB& Other)
 {
 	if (this->LongestAxisLength == 0)
 		return Other;

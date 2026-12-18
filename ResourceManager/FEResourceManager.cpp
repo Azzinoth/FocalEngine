@@ -4693,11 +4693,7 @@ FEAssetPackage* FEResourceManager::CreateEngineHeadersAssetPackage()
 		if (RelativeFilePath.rfind("Plugins/", 0) == 0 || RelativeFilePath.rfind("Plugins\\", 0) == 0)
 			continue;
 
-		// GSL headers used by stduuid have no extension.
-		const std::string ParentDirectory = FILE_SYSTEM.GetDirectoryPath(AllFiles[i]);
-		const bool bStduuidGSLHeader = FILE_SYSTEM.GetFileName(ParentDirectory) == "gsl" && FILE_SYSTEM.GetFileName(FILE_SYSTEM.GetDirectoryPath(ParentDirectory)) == "stduuid";
-
-		if (AllFiles[i].substr(AllFiles[i].size() - 2) == ".h" || AllFiles[i].substr(AllFiles[i].size() - 4) == ".hpp" || AllFiles[i].substr(AllFiles[i].size() - 4) == ".inl" || bStduuidGSLHeader)
+		if (AllFiles[i].substr(AllFiles[i].size() - 2) == ".h" || AllFiles[i].substr(AllFiles[i].size() - 4) == ".hpp" || AllFiles[i].substr(AllFiles[i].size() - 4) == ".inl")
 		{
 			FEAssetPackageEntryInitializeData EntryData;
 			// Also since FEAssetPackage does not support folders, we need to save folder structure in the file name.

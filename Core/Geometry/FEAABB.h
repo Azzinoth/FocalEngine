@@ -69,7 +69,7 @@ namespace FocalEngine
 		}
 
 		FEAABB Transform(const glm::mat4 TransformMatrix);
-		FEAABB Merge(FEAABB& Other);
+		FEAABB Merge(const FEAABB& Other);
 
 		glm::vec3 GetCenter();
 		glm::vec3 GetSize();
