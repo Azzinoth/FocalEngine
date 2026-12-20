@@ -66,97 +66,58 @@ void FEGeometry::CalculateNormals(const std::vector<int>& Indices, const std::ve
 
 void FEGeometry::CalculateNormals(const std::vector<int>& Indices, const std::vector<double>& Vertices, std::vector<float>& NormalsToFill)
 {
-	std::vector<double> TrianglesArea;
-	std::vector<glm::dvec3> TrianglePoints;
-	TrianglePoints.resize(3);
-
-	for (size_t i = 0; i < Indices.size(); i += 3)
-	{
-		int VertexPosition = Indices[i] * 3;
-		TrianglePoints[0] = glm::dvec3(Vertices[VertexPosition], Vertices[VertexPosition + 1], Vertices[VertexPosition + 2]);
-
-		VertexPosition = Indices[i + 1] * 3;
-		TrianglePoints[1] = glm::dvec3(Vertices[VertexPosition], Vertices[VertexPosition + 1], Vertices[VertexPosition + 2]);
-
-		VertexPosition = Indices[i + 2] * 3;
-		TrianglePoints[2] = glm::dvec3(Vertices[VertexPosition], Vertices[VertexPosition + 1], Vertices[VertexPosition + 2]);
-
-		TrianglesArea.push_back(CalculateTriangleArea(TrianglePoints[0], TrianglePoints[1], TrianglePoints[2]));
-	}
-
-	struct VertexNormalsInfo
-	{
-		std::vector<glm::dvec3> Normals;
-		std::vector<double> Areas;
-		double AreaSum = 0.0;
+	const int IndexShift = 3;
+	auto GetVertex = [&](const int VertexIndex) {
+		return glm::dvec3(Vertices[VertexIndex * IndexShift], Vertices[VertexIndex * IndexShift + 1], Vertices[VertexIndex * IndexShift + 2]);
 	};
 
-	std::vector<VertexNormalsInfo> DataForWeightedNormals;
-	DataForWeightedNormals.resize(Indices.size());
+	// Normal of a vertex is the sum of normals of its triangles, each weighted by the triangle area divided by total area of triangles of that vertex.
+	std::vector<double> TrianglesArea;
+	TrianglesArea.reserve(Indices.size() / 3);
+	std::vector<double> VertexTrianglesAreaSum(Vertices.size() / IndexShift, 0.0);
+	for (size_t i = 0; i < Indices.size(); i += 3)
+	{
+		TrianglesArea.push_back(CalculateTriangleArea(GetVertex(Indices[i]), GetVertex(Indices[i + 1]), GetVertex(Indices[i + 2])));
+		for (size_t j = 0; j < 3; j++)
+		{
+			VertexTrianglesAreaSum[Indices[i + j]] += TrianglesArea.back();
+			NormalsToFill[Indices[i + j] * IndexShift] = 0.0f;
+			NormalsToFill[Indices[i + j] * IndexShift + 1] = 0.0f;
+			NormalsToFill[Indices[i + j] * IndexShift + 2] = 0.0f;
+		}
+	}
 
-	int IndexShift = 3;
 	// We assume that there were no normals info read.
 	for (size_t i = 0; i < Indices.size(); i += 3)
 	{
-		glm::dvec3 V0 = { Vertices[Indices[i] * IndexShift], Vertices[Indices[i] * IndexShift + 1], Vertices[Indices[i] * IndexShift + 2] };
-		glm::dvec3 V1 = { Vertices[Indices[i + 1] * IndexShift], Vertices[Indices[i + 1] * IndexShift + 1], Vertices[Indices[i + 1] * IndexShift + 2] };
-		glm::dvec3 V2 = { Vertices[Indices[i + 2] * IndexShift], Vertices[Indices[i + 2] * IndexShift + 1], Vertices[Indices[i + 2] * IndexShift + 2] };
+		const glm::dvec3 Normal = CalculateNormal(GetVertex(Indices[i]), GetVertex(Indices[i + 1]), GetVertex(Indices[i + 2]));
+		for (size_t j = 0; j < 3; j++)
+		{
+			const int VertexIndex = Indices[i + j];
+			glm::vec3 VertexNormal = glm::vec3(NormalsToFill[VertexIndex * IndexShift], NormalsToFill[VertexIndex * IndexShift + 1], NormalsToFill[VertexIndex * IndexShift + 2]);
+			VertexNormal += Normal * TrianglesArea[i / 3] / VertexTrianglesAreaSum[VertexIndex];
 
-		glm::vec3 Normal = CalculateNormal(V0, V1, V2);
-
-		DataForWeightedNormals[Indices[i]].Normals.push_back(Normal);
-		DataForWeightedNormals[Indices[i]].Areas.push_back(TrianglesArea[i / 3]);
-		DataForWeightedNormals[Indices[i]].AreaSum += TrianglesArea[i / 3];
-
-		DataForWeightedNormals[Indices[i + 1]].Normals.push_back(Normal);
-		DataForWeightedNormals[Indices[i + 1]].Areas.push_back(TrianglesArea[i / 3]);
-		DataForWeightedNormals[Indices[i + 1]].AreaSum += TrianglesArea[i / 3];
-
-		DataForWeightedNormals[Indices[i + 2]].Normals.push_back(Normal);
-		DataForWeightedNormals[Indices[i + 2]].Areas.push_back(TrianglesArea[i / 3]);
-		DataForWeightedNormals[Indices[i + 2]].AreaSum += TrianglesArea[i / 3];
+			NormalsToFill[VertexIndex * IndexShift] = VertexNormal.x;
+			NormalsToFill[VertexIndex * IndexShift + 1] = VertexNormal.y;
+			NormalsToFill[VertexIndex * IndexShift + 2] = VertexNormal.z;
+		}
 	}
 
-	for (size_t i = 0; i < Indices.size(); i += 3)
+	std::vector<bool> bVertexNormalIsNormalized(Vertices.size() / IndexShift, false);
+	for (size_t i = 0; i < Indices.size(); i++)
 	{
-		glm::vec3 Normal = glm::vec3(0.0f);
-		for (size_t j = 0; j < DataForWeightedNormals[Indices[i]].Normals.size(); j++)
-		{
-			Normal += DataForWeightedNormals[Indices[i]].Normals[j] * DataForWeightedNormals[Indices[i]].Areas[j] / DataForWeightedNormals[Indices[i]].AreaSum;
-		}
-		Normal = glm::normalize(Normal);
+		const int VertexIndex = Indices[i];
+		if (bVertexNormalIsNormalized[VertexIndex])
+			continue;
+
+		bVertexNormalIsNormalized[VertexIndex] = true;
+		glm::vec3 Normal = glm::normalize(glm::vec3(NormalsToFill[VertexIndex * IndexShift], NormalsToFill[VertexIndex * IndexShift + 1], NormalsToFill[VertexIndex * IndexShift + 2]));
 		if (isnan(Normal.x) || isnan(Normal.y) || isnan(Normal.z))
 			Normal = glm::vec3();
 
-		NormalsToFill[Indices[i] * IndexShift] = Normal.x;
-		NormalsToFill[Indices[i] * IndexShift + 1] = Normal.y;
-		NormalsToFill[Indices[i] * IndexShift + 2] = Normal.z;
-
-		Normal = glm::vec3(0.0f);
-		for (size_t j = 0; j < DataForWeightedNormals[Indices[i + 1]].Normals.size(); j++)
-		{
-			Normal += DataForWeightedNormals[Indices[i + 1]].Normals[j] * DataForWeightedNormals[Indices[i + 1]].Areas[j] / DataForWeightedNormals[Indices[i + 1]].AreaSum;
-		}
-		Normal = glm::normalize(Normal);
-		if (isnan(Normal.x) || isnan(Normal.y) || isnan(Normal.z))
-			Normal = glm::vec3();
-
-		NormalsToFill[Indices[i + 1] * IndexShift] = Normal.x;
-		NormalsToFill[Indices[i + 1] * IndexShift + 1] = Normal.y;
-		NormalsToFill[Indices[i + 1] * IndexShift + 2] = Normal.z;
-
-		Normal = glm::vec3(0.0f);
-		for (size_t j = 0; j < DataForWeightedNormals[Indices[i + 2]].Normals.size(); j++)
-		{
-			Normal += DataForWeightedNormals[Indices[i + 2]].Normals[j] * DataForWeightedNormals[Indices[i + 2]].Areas[j] / DataForWeightedNormals[Indices[i + 2]].AreaSum;
-		}
-		Normal = glm::normalize(Normal);
-		if (isnan(Normal.x) || isnan(Normal.y) || isnan(Normal.z))
-			Normal = glm::vec3();
-
-		NormalsToFill[Indices[i + 2] * IndexShift] = Normal.x;
-		NormalsToFill[Indices[i + 2] * IndexShift + 1] = Normal.y;
-		NormalsToFill[Indices[i + 2] * IndexShift + 2] = Normal.z;
+		NormalsToFill[VertexIndex * IndexShift] = Normal.x;
+		NormalsToFill[VertexIndex * IndexShift + 1] = Normal.y;
+		NormalsToFill[VertexIndex * IndexShift + 2] = Normal.z;
 	}
 }
 
