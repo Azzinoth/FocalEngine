@@ -190,6 +190,7 @@ file(GLOB PointCloudShaders_SRC
 # *************** RENDERER ***************
 
 file(GLOB Renderer_SRC
+	"Renderer/FEBlendMode.h"
 	"Renderer/FEViewport.cpp"
 	"Renderer/FEViewport.h"
 	"Renderer/FEFramebuffer.cpp"

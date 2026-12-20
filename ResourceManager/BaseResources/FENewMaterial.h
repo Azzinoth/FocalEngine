@@ -4,6 +4,7 @@
 #define FENEWMATERIAL_H
 
 #include "FEShader.h"
+#include "../../Renderer/FEBlendMode.h"
 
 namespace FocalEngine
 {
@@ -18,14 +19,6 @@ namespace FocalEngine
 		UI
 	};
 
-	enum class FEMaterialBlendMode
-	{
-		Opaque,
-		Masked,
-		Translucent,
-		Additive
-	};
-
 	class FENewMaterial : public FEObject
 	{
 		friend FERenderer;
@@ -37,8 +30,8 @@ namespace FocalEngine
 		FEMaterialType GetMaterialType() const;
 		void SetMaterialType(FEMaterialType NewMaterialType);
 
-		FEMaterialBlendMode GetBlendMode() const;
-		void SetBlendMode(FEMaterialBlendMode NewBlendMode);
+		FEBlendMode GetBlendMode() const;
+		void SetBlendMode(FEBlendMode NewBlendMode);
 
 		FEShader* GetShader() const;
 		bool SetShader(FEShader* NewShader);
@@ -65,7 +58,7 @@ namespace FocalEngine
 		bool IsAllUsedTexturesNonNullptrs() const;
 	private:
 		FEMaterialType MaterialType = FEMaterialType::Surface;
-		FEMaterialBlendMode BlendMode = FEMaterialBlendMode::Opaque;
+		FEBlendMode BlendMode = FEBlendMode::Opaque;
 
 		std::unordered_map<std::string, FEShaderUniformValue> UniformOverrides;
 		std::unordered_map<std::string, FETexture*> TextureOverrides;

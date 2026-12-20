@@ -1,6 +1,7 @@
 #pragma once
 #include "../Core/FEObject.h"
 #include "../../Core/FEGradient.h"
+#include "../../Renderer/FEBlendMode.h"
 
 namespace FocalEngine
 {
@@ -35,6 +36,7 @@ namespace FocalEngine
 		FEGradient ColorOverLifetime;
 		FECurve SizeOverLifetime = FECurve(1.0f);
 		FEUUID TextureID;
+		FEBlendMode BlendMode = FEBlendMode::Additive;
 	};
 
 	class FEParticleEffect : public FEObject

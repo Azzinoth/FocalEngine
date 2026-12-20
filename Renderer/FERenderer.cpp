@@ -1732,9 +1732,8 @@ void FERenderer::RenderDebugLines(FEScene* CurrentScene, FEEntity* MainCameraEnt
 
 void FERenderer::RenderParticles(FEScene* CurrentScene, FEEntity* MainCameraEntity)
 {
-	// Additive blending, alpha of the scene is kept. Particles are hidden by geometry in front of them, but do not write depth.
+	// Blend function is chosen for each emitter. Particles are hidden by geometry in front of them, but do not write depth.
 	FE_GL_ERROR(glEnable(GL_BLEND));
-	FE_GL_ERROR(glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE));
 	FE_GL_ERROR(glDepthMask(GL_FALSE));
 
 	entt::basic_view ParticlesView = CurrentScene->Registry.view<FEParticleComponent, FETransformComponent>();

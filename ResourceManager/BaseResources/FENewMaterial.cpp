@@ -26,12 +26,12 @@ void FENewMaterial::SetMaterialType(FEMaterialType NewMaterialType)
 	MaterialType = NewMaterialType;
 }
 
-FEMaterialBlendMode FENewMaterial::GetBlendMode() const
+FEBlendMode FENewMaterial::GetBlendMode() const
 {
 	return BlendMode;
 }
 
-void FENewMaterial::SetBlendMode(FEMaterialBlendMode NewBlendMode)
+void FENewMaterial::SetBlendMode(FEBlendMode NewBlendMode)
 {
 	BlendMode = NewBlendMode;
 }

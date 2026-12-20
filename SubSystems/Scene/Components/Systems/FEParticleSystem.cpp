@@ -288,9 +288,29 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	// Texture that was deleted is not found, particles are drawn without it.
 	FETexture* Texture = RESOURCE_MANAGER.GetTexture(Emitter.TextureID);
 	ParticleShader->UpdateUniformData("HasTexture", Texture != nullptr ? 1 : 0);
+	ParticleShader->UpdateUniformData("BlendMode", static_cast<int>(Emitter.BlendMode));
 	ParticleShader->LoadUniformsDataToGPU();
 	if (Texture != nullptr)
 		Texture->Bind(0);
+
+	switch (Emitter.BlendMode)
+	{
+		case FEBlendMode::Translucent:
+			FE_GL_ERROR(glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE));
+			break;
+
+		case FEBlendMode::PremultipliedAlpha:
+			FE_GL_ERROR(glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE));
+			break;
+
+		case FEBlendMode::Multiply:
+			FE_GL_ERROR(glBlendFuncSeparate(GL_DST_COLOR, GL_ZERO, GL_ZERO, GL_ONE));
+			break;
+
+		// Opaque and Masked are not supported for particles, they are drawn as Additive.
+		default:
+			FE_GL_ERROR(glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE));
+	}
 
 	FE_GL_ERROR(glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(Pool.AliveCount)));
 

@@ -12,7 +12,7 @@ bool FEVolumeComponent::SetMaterial(FENewMaterial* Material)
 	if (Material == nullptr)
 		return false;
 
-	if (Material->GetMaterialType() != FEMaterialType::Volumetric || Material->GetBlendMode() != FEMaterialBlendMode::Additive)
+	if (Material->GetMaterialType() != FEMaterialType::Volumetric || Material->GetBlendMode() != FEBlendMode::Additive)
 		return false;
 
 	VolumeMaterial = Material;
