@@ -398,9 +398,10 @@ float FEGeometry::CalculateTriangleArea(glm::vec3 PointA, glm::vec3 PointB, glm:
 	const float Z2 = PointB.z;
 	const float Z3 = PointC.z;
 
-	return 0.5f * static_cast<float>(sqrt(pow(X2 * Y1 - X3 * Y1 - X1 * Y2 + X3 * Y2 + X1 * Y3 - X2 * Y3, 2.0) +
-										  pow((X2 * Z1) - (X3 * Z1) - (X1 * Z2) + (X3 * Z2) + (X1 * Z3) - (X2 * Z3), 2.0) +
-										  pow((Y2 * Z1) - (Y3 * Z1) - (Y1 * Z2) + (Y3 * Z2) + (Y1 * Z3) - (Y2 * Z3), 2.0)));
+	const double CrossProductZ = X2 * Y1 - X3 * Y1 - X1 * Y2 + X3 * Y2 + X1 * Y3 - X2 * Y3;
+	const double CrossProductY = (X2 * Z1) - (X3 * Z1) - (X1 * Z2) + (X3 * Z2) + (X1 * Z3) - (X2 * Z3);
+	const double CrossProductX = (Y2 * Z1) - (Y3 * Z1) - (Y1 * Z2) + (Y3 * Z2) + (Y1 * Z3) - (Y2 * Z3);
+	return 0.5f * static_cast<float>(sqrt(CrossProductZ * CrossProductZ + CrossProductY * CrossProductY + CrossProductX * CrossProductX));
 }
 
 double FEGeometry::CalculateTriangleArea(glm::dvec3 PointA, glm::dvec3 PointB, glm::dvec3 PointC)
@@ -417,9 +418,10 @@ double FEGeometry::CalculateTriangleArea(glm::dvec3 PointA, glm::dvec3 PointB, g
 	const double Z2 = PointB.z;
 	const double Z3 = PointC.z;
 
-	return 0.5 * sqrt(pow(X2 * Y1 - X3 * Y1 - X1 * Y2 + X3 * Y2 + X1 * Y3 - X2 * Y3, 2.0) +
-					  pow((X2 * Z1) - (X3 * Z1) - (X1 * Z2) + (X3 * Z2) + (X1 * Z3) - (X2 * Z3), 2.0) +
-					  pow((Y2 * Z1) - (Y3 * Z1) - (Y1 * Z2) + (Y3 * Z2) + (Y1 * Z3) - (Y2 * Z3), 2.0));
+	const double CrossProductZ = X2 * Y1 - X3 * Y1 - X1 * Y2 + X3 * Y2 + X1 * Y3 - X2 * Y3;
+	const double CrossProductY = (X2 * Z1) - (X3 * Z1) - (X1 * Z2) + (X3 * Z2) + (X1 * Z3) - (X2 * Z3);
+	const double CrossProductX = (Y2 * Z1) - (Y3 * Z1) - (Y1 * Z2) + (Y3 * Z2) + (Y1 * Z3) - (Y2 * Z3);
+	return 0.5 * sqrt(CrossProductZ * CrossProductZ + CrossProductY * CrossProductY + CrossProductX * CrossProductX);
 }
 
 bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& TriangleVertices)

@@ -61,6 +61,8 @@ namespace FocalEngine
 		// Used for saving
 		std::vector<int> NormalIndices;
 		std::vector<int> UVIndices;
+
+		void ClearRawData();
 	};
 
 	class FEObjLoader
@@ -86,6 +88,7 @@ namespace FocalEngine
 		// Use to get raw data from the loaded file.
 		// Recommended only if you know what you are doing.
 		std::vector<FERawOBJData*>* GetLoadedObjects();
+		void ClearLoadedObjects();
 
 		bool SaveToOBJ(const char* FileName, FERawOBJData* Data);
 		
@@ -111,7 +114,7 @@ namespace FocalEngine
 		void ReadMaterialLine(std::stringstream& LineStream);
 		bool CheckCurrentMaterialObject();
 
-		void ReadLine(std::stringstream& LineStream, FERawOBJData* Data);
+		void ReadLine(const char* LineBegin, const char* LineEnd, FERawOBJData* Data);
 		void ProcessRawData(FERawOBJData* Data);
 
 		void CalculateNormals(FERawOBJData* Data);
