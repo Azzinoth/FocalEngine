@@ -275,7 +275,8 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	for (size_t i = 0; i < Pool.AliveCount; i++)
 	{
 		const float PartOfLifetime = Pool.Ages[i] / Pool.Lifetimes[i];
-		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[i], Emitter.StartSize * Emitter.SizeOverLifetime.GetValue(PartOfLifetime));
+		const float Size = std::max(0.0f, Emitter.StartSize * Emitter.SizeOverLifetime.GetValue(PartOfLifetime));
+		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[i], Size);
 		InstanceData[i].Color = Emitter.StartColor * Emitter.ColorOverLifetime.GetColor(PartOfLifetime);
 	}
 
