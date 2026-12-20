@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FEPlane.h"
+#include <array>
 
 namespace FocalEngine
 {
@@ -69,7 +70,7 @@ namespace FocalEngine
 		}
 
 		FEAABB Transform(const glm::mat4 TransformMatrix);
-		FEAABB Merge(FEAABB& Other);
+		FEAABB Merge(const FEAABB& Other);
 
 		glm::vec3 GetCenter();
 		glm::vec3 GetSize();
@@ -79,7 +80,7 @@ namespace FocalEngine
 
 		glm::vec3 GetApproximateForwardDirection() const;
 
-		std::vector<glm::vec3> GetCorners() const;
+		std::array<glm::vec3, 8> GetCorners() const;
 	private:
 		template<typename T>
 		bool RayIntersectInternal(const T& RayOrigin, const T& RayDirection, typename T::value_type& HitMin, typename T::value_type& HitMax);

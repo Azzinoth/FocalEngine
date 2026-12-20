@@ -167,7 +167,7 @@ int FEFrustum::TestAABB(const FEAABB& Box) const
 	int Result = 1;
 
 	// First check all points of the AABB against the frustum planes.
-	std::vector<glm::vec3> Corners = Box.GetCorners();
+	const std::array<glm::vec3, 8> Corners = Box.GetCorners();
 	int InsideCornersCount = 0;
 	for (size_t i = 0; i < Corners.size(); i++)
 	{

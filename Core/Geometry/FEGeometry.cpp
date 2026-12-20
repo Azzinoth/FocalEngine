@@ -1,4 +1,5 @@
 #include "FEGeometry.h"
+#include <array>
 using namespace FocalEngine;
 
 #ifdef FOCAL_ENGINE_SHARED
@@ -65,97 +66,58 @@ void FEGeometry::CalculateNormals(const std::vector<int>& Indices, const std::ve
 
 void FEGeometry::CalculateNormals(const std::vector<int>& Indices, const std::vector<double>& Vertices, std::vector<float>& NormalsToFill)
 {
-	std::vector<double> TrianglesArea;
-	std::vector<glm::dvec3> TrianglePoints;
-	TrianglePoints.resize(3);
-
-	for (size_t i = 0; i < Indices.size(); i += 3)
-	{
-		int VertexPosition = Indices[i] * 3;
-		TrianglePoints[0] = glm::dvec3(Vertices[VertexPosition], Vertices[VertexPosition + 1], Vertices[VertexPosition + 2]);
-
-		VertexPosition = Indices[i + 1] * 3;
-		TrianglePoints[1] = glm::dvec3(Vertices[VertexPosition], Vertices[VertexPosition + 1], Vertices[VertexPosition + 2]);
-
-		VertexPosition = Indices[i + 2] * 3;
-		TrianglePoints[2] = glm::dvec3(Vertices[VertexPosition], Vertices[VertexPosition + 1], Vertices[VertexPosition + 2]);
-
-		TrianglesArea.push_back(CalculateTriangleArea(TrianglePoints[0], TrianglePoints[1], TrianglePoints[2]));
-	}
-
-	struct VertexNormalsInfo
-	{
-		std::vector<glm::dvec3> Normals;
-		std::vector<double> Areas;
-		double AreaSum = 0.0;
+	const int IndexShift = 3;
+	auto GetVertex = [&](const int VertexIndex) {
+		return glm::dvec3(Vertices[VertexIndex * IndexShift], Vertices[VertexIndex * IndexShift + 1], Vertices[VertexIndex * IndexShift + 2]);
 	};
 
-	std::vector<VertexNormalsInfo> DataForWeightedNormals;
-	DataForWeightedNormals.resize(Indices.size());
+	// Normal of a vertex is the sum of normals of its triangles, each weighted by the triangle area divided by total area of triangles of that vertex.
+	std::vector<double> TrianglesArea;
+	TrianglesArea.reserve(Indices.size() / 3);
+	std::vector<double> VertexTrianglesAreaSum(Vertices.size() / IndexShift, 0.0);
+	for (size_t i = 0; i < Indices.size(); i += 3)
+	{
+		TrianglesArea.push_back(CalculateTriangleArea(GetVertex(Indices[i]), GetVertex(Indices[i + 1]), GetVertex(Indices[i + 2])));
+		for (size_t j = 0; j < 3; j++)
+		{
+			VertexTrianglesAreaSum[Indices[i + j]] += TrianglesArea.back();
+			NormalsToFill[Indices[i + j] * IndexShift] = 0.0f;
+			NormalsToFill[Indices[i + j] * IndexShift + 1] = 0.0f;
+			NormalsToFill[Indices[i + j] * IndexShift + 2] = 0.0f;
+		}
+	}
 
-	int IndexShift = 3;
 	// We assume that there were no normals info read.
 	for (size_t i = 0; i < Indices.size(); i += 3)
 	{
-		glm::dvec3 V0 = { Vertices[Indices[i] * IndexShift], Vertices[Indices[i] * IndexShift + 1], Vertices[Indices[i] * IndexShift + 2] };
-		glm::dvec3 V1 = { Vertices[Indices[i + 1] * IndexShift], Vertices[Indices[i + 1] * IndexShift + 1], Vertices[Indices[i + 1] * IndexShift + 2] };
-		glm::dvec3 V2 = { Vertices[Indices[i + 2] * IndexShift], Vertices[Indices[i + 2] * IndexShift + 1], Vertices[Indices[i + 2] * IndexShift + 2] };
+		const glm::dvec3 Normal = CalculateNormal(GetVertex(Indices[i]), GetVertex(Indices[i + 1]), GetVertex(Indices[i + 2]));
+		for (size_t j = 0; j < 3; j++)
+		{
+			const int VertexIndex = Indices[i + j];
+			glm::vec3 VertexNormal = glm::vec3(NormalsToFill[VertexIndex * IndexShift], NormalsToFill[VertexIndex * IndexShift + 1], NormalsToFill[VertexIndex * IndexShift + 2]);
+			VertexNormal += Normal * TrianglesArea[i / 3] / VertexTrianglesAreaSum[VertexIndex];
 
-		glm::vec3 Normal = CalculateNormal(V0, V1, V2);
-
-		DataForWeightedNormals[Indices[i]].Normals.push_back(Normal);
-		DataForWeightedNormals[Indices[i]].Areas.push_back(TrianglesArea[i / 3]);
-		DataForWeightedNormals[Indices[i]].AreaSum += TrianglesArea[i / 3];
-
-		DataForWeightedNormals[Indices[i + 1]].Normals.push_back(Normal);
-		DataForWeightedNormals[Indices[i + 1]].Areas.push_back(TrianglesArea[i / 3]);
-		DataForWeightedNormals[Indices[i + 1]].AreaSum += TrianglesArea[i / 3];
-
-		DataForWeightedNormals[Indices[i + 2]].Normals.push_back(Normal);
-		DataForWeightedNormals[Indices[i + 2]].Areas.push_back(TrianglesArea[i / 3]);
-		DataForWeightedNormals[Indices[i + 2]].AreaSum += TrianglesArea[i / 3];
+			NormalsToFill[VertexIndex * IndexShift] = VertexNormal.x;
+			NormalsToFill[VertexIndex * IndexShift + 1] = VertexNormal.y;
+			NormalsToFill[VertexIndex * IndexShift + 2] = VertexNormal.z;
+		}
 	}
 
-	for (size_t i = 0; i < Indices.size(); i += 3)
+	std::vector<bool> bVertexNormalIsNormalized(Vertices.size() / IndexShift, false);
+	for (size_t i = 0; i < Indices.size(); i++)
 	{
-		glm::vec3 Normal = glm::vec3(0.0f);
-		for (size_t j = 0; j < DataForWeightedNormals[Indices[i]].Normals.size(); j++)
-		{
-			Normal += DataForWeightedNormals[Indices[i]].Normals[j] * DataForWeightedNormals[Indices[i]].Areas[j] / DataForWeightedNormals[Indices[i]].AreaSum;
-		}
-		Normal = glm::normalize(Normal);
+		const int VertexIndex = Indices[i];
+		if (bVertexNormalIsNormalized[VertexIndex])
+			continue;
+
+		bVertexNormalIsNormalized[VertexIndex] = true;
+		glm::vec3 Normal = glm::normalize(glm::vec3(NormalsToFill[VertexIndex * IndexShift], NormalsToFill[VertexIndex * IndexShift + 1], NormalsToFill[VertexIndex * IndexShift + 2]));
 		if (isnan(Normal.x) || isnan(Normal.y) || isnan(Normal.z))
 			Normal = glm::vec3();
 
-		NormalsToFill[Indices[i] * IndexShift] = Normal.x;
-		NormalsToFill[Indices[i] * IndexShift + 1] = Normal.y;
-		NormalsToFill[Indices[i] * IndexShift + 2] = Normal.z;
-
-		Normal = glm::vec3(0.0f);
-		for (size_t j = 0; j < DataForWeightedNormals[Indices[i + 1]].Normals.size(); j++)
-		{
-			Normal += DataForWeightedNormals[Indices[i + 1]].Normals[j] * DataForWeightedNormals[Indices[i + 1]].Areas[j] / DataForWeightedNormals[Indices[i + 1]].AreaSum;
-		}
-		Normal = glm::normalize(Normal);
-		if (isnan(Normal.x) || isnan(Normal.y) || isnan(Normal.z))
-			Normal = glm::vec3();
-
-		NormalsToFill[Indices[i + 1] * IndexShift] = Normal.x;
-		NormalsToFill[Indices[i + 1] * IndexShift + 1] = Normal.y;
-		NormalsToFill[Indices[i + 1] * IndexShift + 2] = Normal.z;
-
-		Normal = glm::vec3(0.0f);
-		for (size_t j = 0; j < DataForWeightedNormals[Indices[i + 2]].Normals.size(); j++)
-		{
-			Normal += DataForWeightedNormals[Indices[i + 2]].Normals[j] * DataForWeightedNormals[Indices[i + 2]].Areas[j] / DataForWeightedNormals[Indices[i + 2]].AreaSum;
-		}
-		Normal = glm::normalize(Normal);
-		if (isnan(Normal.x) || isnan(Normal.y) || isnan(Normal.z))
-			Normal = glm::vec3();
-
-		NormalsToFill[Indices[i + 2] * IndexShift] = Normal.x;
-		NormalsToFill[Indices[i + 2] * IndexShift + 1] = Normal.y;
-		NormalsToFill[Indices[i + 2] * IndexShift + 2] = Normal.z;
+		NormalsToFill[VertexIndex * IndexShift] = Normal.x;
+		NormalsToFill[VertexIndex * IndexShift + 1] = Normal.y;
+		NormalsToFill[VertexIndex * IndexShift + 2] = Normal.z;
 	}
 }
 
@@ -397,9 +359,10 @@ float FEGeometry::CalculateTriangleArea(glm::vec3 PointA, glm::vec3 PointB, glm:
 	const float Z2 = PointB.z;
 	const float Z3 = PointC.z;
 
-	return 0.5f * static_cast<float>(sqrt(pow(X2 * Y1 - X3 * Y1 - X1 * Y2 + X3 * Y2 + X1 * Y3 - X2 * Y3, 2.0) +
-										  pow((X2 * Z1) - (X3 * Z1) - (X1 * Z2) + (X3 * Z2) + (X1 * Z3) - (X2 * Z3), 2.0) +
-										  pow((Y2 * Z1) - (Y3 * Z1) - (Y1 * Z2) + (Y3 * Z2) + (Y1 * Z3) - (Y2 * Z3), 2.0)));
+	const double CrossProductZ = X2 * Y1 - X3 * Y1 - X1 * Y2 + X3 * Y2 + X1 * Y3 - X2 * Y3;
+	const double CrossProductY = (X2 * Z1) - (X3 * Z1) - (X1 * Z2) + (X3 * Z2) + (X1 * Z3) - (X2 * Z3);
+	const double CrossProductX = (Y2 * Z1) - (Y3 * Z1) - (Y1 * Z2) + (Y3 * Z2) + (Y1 * Z3) - (Y2 * Z3);
+	return 0.5f * static_cast<float>(sqrt(CrossProductZ * CrossProductZ + CrossProductY * CrossProductY + CrossProductX * CrossProductX));
 }
 
 double FEGeometry::CalculateTriangleArea(glm::dvec3 PointA, glm::dvec3 PointB, glm::dvec3 PointC)
@@ -416,9 +379,10 @@ double FEGeometry::CalculateTriangleArea(glm::dvec3 PointA, glm::dvec3 PointB, g
 	const double Z2 = PointB.z;
 	const double Z3 = PointC.z;
 
-	return 0.5 * sqrt(pow(X2 * Y1 - X3 * Y1 - X1 * Y2 + X3 * Y2 + X1 * Y3 - X2 * Y3, 2.0) +
-					  pow((X2 * Z1) - (X3 * Z1) - (X1 * Z2) + (X3 * Z2) + (X1 * Z3) - (X2 * Z3), 2.0) +
-					  pow((Y2 * Z1) - (Y3 * Z1) - (Y1 * Z2) + (Y3 * Z2) + (Y1 * Z3) - (Y2 * Z3), 2.0));
+	const double CrossProductZ = X2 * Y1 - X3 * Y1 - X1 * Y2 + X3 * Y2 + X1 * Y3 - X2 * Y3;
+	const double CrossProductY = (X2 * Z1) - (X3 * Z1) - (X1 * Z2) + (X3 * Z2) + (X1 * Z3) - (X2 * Z3);
+	const double CrossProductX = (Y2 * Z1) - (Y3 * Z1) - (Y1 * Z2) + (Y3 * Z2) + (Y1 * Z3) - (Y2 * Z3);
+	return 0.5 * sqrt(CrossProductZ * CrossProductZ + CrossProductY * CrossProductY + CrossProductX * CrossProductX);
 }
 
 bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& TriangleVertices)
@@ -430,7 +394,7 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& T
 		return true;
 
 	// We will define 6 rays that represent 3 sides of triangle, for each side we will define 2 rays.
-	std::vector<std::pair<glm::dvec3, glm::dvec3>> TriangleSidesRays = {
+	const std::array<std::pair<glm::dvec3, glm::dvec3>, 6> TriangleSidesRays = { {
 		// Edge 1: Vertex 0 to Vertex 1 and Vertex 1 to Vertex 0
 		{TriangleVertices[0], TriangleVertices[1] - TriangleVertices[0]},
 		{TriangleVertices[1], TriangleVertices[0] - TriangleVertices[1]},
@@ -440,14 +404,15 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& T
 		// Edge 3: Vertex 2 to Vertex 0 and Vertex 0 to Vertex 2
 		{TriangleVertices[2], TriangleVertices[0] - TriangleVertices[2]},
 		{TriangleVertices[0], TriangleVertices[2] - TriangleVertices[0]},
-	};
+	} };
 
+	std::vector<glm::dvec3> LocalResult;
 	for (int i = 0; i < TriangleSidesRays.size(); i += 2)
 	{
 		glm::dvec3 Origin = TriangleSidesRays[i].first;
 		glm::dvec3 Direction = glm::normalize(TriangleSidesRays[i].second);
 
-		std::vector<glm::dvec3> LocalResult;
+		LocalResult.clear();
 
 		// If a ray originating from an edge of the AABB intersects with the triangle...
 		if (AABB.RayIntersect(Origin, Direction, LocalResult))
@@ -461,8 +426,6 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& T
 			Origin = TriangleSidesRays[i + 1].first;
 			Direction = glm::normalize(TriangleSidesRays[i + 1].second);
 
-			std::vector<glm::dvec3> LocalResult;
-
 			if (AABB.RayIntersect(Origin, Direction, LocalResult))
 			{
 				for (auto HitPoint : LocalResult)
@@ -473,20 +436,21 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& T
 	}
 
 	// Calculate the 8 corners of the AABB to use them for generating rays.
-	std::vector<glm::vec3> Corners;
-	// Bottom face corners
-	Corners.push_back(AABB.GetMin());
-	Corners.push_back(glm::vec3(AABB.GetMin().x, AABB.GetMin().y, AABB.GetMax().z));
-	Corners.push_back(glm::vec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMin().z));
-	Corners.push_back(glm::vec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMax().z));
-	// Top face corners
-	Corners.push_back(glm::vec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMin().z));
-	Corners.push_back(glm::vec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMax().z));
-	Corners.push_back(glm::vec3(AABB.GetMax().x, AABB.GetMax().y, AABB.GetMin().z));
-	Corners.push_back(AABB.GetMax());
+	const std::array<glm::vec3, 8> Corners = {
+		// Bottom face corners
+		AABB.GetMin(),
+		glm::vec3(AABB.GetMin().x, AABB.GetMin().y, AABB.GetMax().z),
+		glm::vec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMin().z),
+		glm::vec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMax().z),
+		// Top face corners
+		glm::vec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMin().z),
+		glm::vec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMax().z),
+		glm::vec3(AABB.GetMax().x, AABB.GetMax().y, AABB.GetMin().z),
+		AABB.GetMax()
+	};
 
 	// Define the rays along the edges of the AABB.
-	std::vector<std::pair<glm::vec3, glm::vec3>> EdgesRays = {
+	const std::array<std::pair<glm::vec3, glm::vec3>, 12> EdgesRays = { {
 		// Bottom face edges
 		{Corners[0], Corners[1] - Corners[0]},
 		{Corners[1], Corners[3] - Corners[1]},
@@ -502,7 +466,7 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& T
 		{Corners[1], Corners[5] - Corners[1]},
 		{Corners[3], Corners[7] - Corners[3]},
 		{Corners[2], Corners[6] - Corners[2]}
-	};
+	} };
 
 	// Test each edge of the AABB as a ray to check for intersections with the triangle.
 	for (const auto& Ray : EdgesRays)
@@ -536,7 +500,7 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 		return true;
 
 	// We will define 6 rays that represent 3 sides of triangle, for each side we will define 2 rays.
-	std::vector<std::pair<glm::dvec3, glm::dvec3>> TriangleSidesRays = {
+	const std::array<std::pair<glm::dvec3, glm::dvec3>, 6> TriangleSidesRays = { {
 		// Edge 1: Vertex 0 to Vertex 1 and Vertex 1 to Vertex 0
 		{TriangleVertices[0], TriangleVertices[1] - TriangleVertices[0]},
 		{TriangleVertices[1], TriangleVertices[0] - TriangleVertices[1]},
@@ -546,14 +510,15 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 		// Edge 3: Vertex 2 to Vertex 0 and Vertex 0 to Vertex 2
 		{TriangleVertices[2], TriangleVertices[0] - TriangleVertices[2]},
 		{TriangleVertices[0], TriangleVertices[2] - TriangleVertices[0]},
-	};
+	} };
 
+	std::vector<glm::dvec3> LocalResult;
 	for (int i = 0; i < TriangleSidesRays.size(); i += 2)
 	{
 		glm::dvec3 Origin = TriangleSidesRays[i].first;
 		glm::dvec3 Direction = glm::normalize(TriangleSidesRays[i].second);
 
-		std::vector<glm::dvec3> LocalResult;
+		LocalResult.clear();
 
 		// If a ray originating from an edge of the AABB intersects with the triangle...
 		if (AABB.RayIntersect(Origin, Direction, LocalResult))
@@ -567,8 +532,6 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 			Origin = TriangleSidesRays[i + 1].first;
 			Direction = glm::normalize(TriangleSidesRays[i + 1].second);
 
-			std::vector<glm::dvec3> LocalResult;
-
 			if (AABB.RayIntersect(Origin, Direction, LocalResult))
 			{
 				for (auto HitPoint : LocalResult)
@@ -579,20 +542,21 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 	}
 
 	// Calculate the 8 corners of the AABB to use them for generating rays.
-	std::vector<glm::dvec3> Corners;
-	// Bottom face corners
-	Corners.push_back(AABB.GetMin());
-	Corners.push_back(glm::dvec3(AABB.GetMin().x, AABB.GetMin().y, AABB.GetMax().z));
-	Corners.push_back(glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMin().z));
-	Corners.push_back(glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMax().z));
-	// Top face corners
-	Corners.push_back(glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMin().z));
-	Corners.push_back(glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMax().z));
-	Corners.push_back(glm::dvec3(AABB.GetMax().x, AABB.GetMax().y, AABB.GetMin().z));
-	Corners.push_back(AABB.GetMax());
+	const std::array<glm::dvec3, 8> Corners = {
+		// Bottom face corners
+		glm::dvec3(AABB.GetMin()),
+		glm::dvec3(AABB.GetMin().x, AABB.GetMin().y, AABB.GetMax().z),
+		glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMin().z),
+		glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMax().z),
+		// Top face corners
+		glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMin().z),
+		glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMax().z),
+		glm::dvec3(AABB.GetMax().x, AABB.GetMax().y, AABB.GetMin().z),
+		glm::dvec3(AABB.GetMax())
+	};
 
 	// Define the rays along the edges of the AABB.
-	std::vector<std::pair<glm::dvec3, glm::dvec3>> EdgesRays = {
+	const std::array<std::pair<glm::dvec3, glm::dvec3>, 12> EdgesRays = { {
 		// Bottom face edges
 		{Corners[0], Corners[1] - Corners[0]},
 		{Corners[1], Corners[3] - Corners[1]},
@@ -608,7 +572,7 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 		{Corners[1], Corners[5] - Corners[1]},
 		{Corners[3], Corners[7] - Corners[3]},
 		{Corners[2], Corners[6] - Corners[2]}
-	};
+	} };
 
 	// Test each edge of the AABB as a ray to check for intersections with the triangle.
 	for (const auto& Ray : EdgesRays)
@@ -633,7 +597,7 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 	return false;
 }
 
-std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vector<glm::dvec3> TriangleVertices)
+std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vector<glm::dvec3>& TriangleVertices)
 {
 	std::vector<glm::dvec3> Result;
 
@@ -641,7 +605,7 @@ std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vec
 		return Result;
 
 	// We will define 6 rays that represent 3 sides of triangle, for each side we will define 2 rays.
-	std::vector<std::pair<glm::dvec3, glm::dvec3>> TriangleSidesRays = {
+	const std::array<std::pair<glm::dvec3, glm::dvec3>, 6> TriangleSidesRays = { {
 		// Edge 1: Vertex 0 to Vertex 1 and Vertex 1 to Vertex 0
 		{TriangleVertices[0], TriangleVertices[1] - TriangleVertices[0]},
 		{TriangleVertices[1], TriangleVertices[0] - TriangleVertices[1]},
@@ -651,15 +615,16 @@ std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vec
 		// Edge 3: Vertex 2 to Vertex 0 and Vertex 0 to Vertex 2
 		{TriangleVertices[2], TriangleVertices[0] - TriangleVertices[2]},
 		{TriangleVertices[0], TriangleVertices[2] - TriangleVertices[0]},
-	};
+	} };
 
+	std::vector<glm::dvec3> LocalResult;
 	for (int i=0; i < TriangleSidesRays.size(); i+=2)
 	{
 		glm::dvec3 Origin = TriangleSidesRays[i].first;
 		glm::dvec3 Direction = glm::normalize(TriangleSidesRays[i].second);
 
 		//float Distance = 0.0f;
-		std::vector<glm::dvec3> LocalResult;
+		LocalResult.clear();
 
 		// If a ray originating from an edge of the AABB intersects with the triangle...
 		if (AABB.RayIntersect(Origin, Direction, LocalResult))
@@ -675,8 +640,6 @@ std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vec
 		{
 			Origin = TriangleSidesRays[i + 1].first;
 			Direction = glm::normalize(TriangleSidesRays[i + 1].second);
-
-			std::vector<glm::dvec3> LocalResult;
 
 			if (AABB.RayIntersect(Origin, Direction, LocalResult))
 			{
@@ -713,20 +676,21 @@ std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vec
 	}
 
 	// Calculate the 8 corners of the AABB to use them for generating rays.
-	std::vector<glm::dvec3> Corners;
-	// Bottom face corners
-	Corners.push_back(AABB.GetMin());
-	Corners.push_back(glm::dvec3(AABB.GetMin().x, AABB.GetMin().y, AABB.GetMax().z));
-	Corners.push_back(glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMin().z));
-	Corners.push_back(glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMax().z));
-	// Top face corners
-	Corners.push_back(glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMin().z));
-	Corners.push_back(glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMax().z));
-	Corners.push_back(glm::dvec3(AABB.GetMax().x, AABB.GetMax().y, AABB.GetMin().z));
-	Corners.push_back(AABB.GetMax());
+	const std::array<glm::dvec3, 8> Corners = {
+		// Bottom face corners
+		glm::dvec3(AABB.GetMin()),
+		glm::dvec3(AABB.GetMin().x, AABB.GetMin().y, AABB.GetMax().z),
+		glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMin().z),
+		glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMax().z),
+		// Top face corners
+		glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMin().z),
+		glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMax().z),
+		glm::dvec3(AABB.GetMax().x, AABB.GetMax().y, AABB.GetMin().z),
+		glm::dvec3(AABB.GetMax())
+	};
 
 	// Define the rays along the edges of the AABB.
-	std::vector<std::pair<glm::dvec3, glm::dvec3>> EdgesRays = {
+	const std::array<std::pair<glm::dvec3, glm::dvec3>, 12> EdgesRays = { {
 		// Bottom face edges
 		{Corners[0], Corners[1] - Corners[0]},
 		{Corners[1], Corners[3] - Corners[1]},
@@ -742,7 +706,7 @@ std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vec
 		{Corners[1], Corners[5] - Corners[1]},
 		{Corners[3], Corners[7] - Corners[3]},
 		{Corners[2], Corners[6] - Corners[2]}
-	};
+	} };
 
 	// Test each edge of the AABB as a ray to check for intersections with the triangle.
 	for (const auto& Ray : EdgesRays)
@@ -813,6 +777,7 @@ glm::dvec3 FEGeometry::CreateMouseRayToWorld(const double MouseScreenX, const do
 std::vector<FELine> FEGeometry::GetAABBEdges(const FEAABB& AABB)
 {
 	std::vector<FELine> Result;
+	Result.reserve(12);
 	// Bottom plane.
 	Result.push_back(FELine(AABB.GetMin(), glm::vec3(AABB.GetMax()[0], AABB.GetMin()[1], AABB.GetMin()[2])));
 	Result.push_back(FELine(AABB.GetMin(), glm::vec3(AABB.GetMin()[0], AABB.GetMin()[1], AABB.GetMax()[2])));

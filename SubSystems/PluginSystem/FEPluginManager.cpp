@@ -8,7 +8,7 @@
 using namespace FocalEngine;
 
 #include "../../Core/VersionInfo/FOCAL_ENGINE_Version.h"
-#include "../../Core/VersionInfo/FEVersionInfo.h"
+#include "../FEBasicApplication/VersionInfo/FEVersionInfo.h"
 FE_DEFINE_VERSION_INFO(FOCAL_ENGINE_)
 
 #ifdef FOCAL_ENGINE_SHARED

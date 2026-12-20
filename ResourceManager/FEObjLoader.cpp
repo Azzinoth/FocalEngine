@@ -1,5 +1,16 @@
 #include "FEObjLoader.h"
+#include <charconv>
 using namespace FocalEngine;
+
+void FERawOBJData::ClearRawData()
+{
+	RawVertexCoordinates = std::vector<glm::vec3>();
+	RawVertexCoordinatesDoublePrecision = std::vector<glm::dvec3>();
+	RawVertexColors = std::vector<glm::vec3>();
+	RawTextureCoordinates = std::vector<glm::vec2>();
+	RawNormalCoordinates = std::vector<glm::vec3>();
+	RawIndices = std::vector<int>();
+}
 
 FEObjLoader::FEObjLoader()
 {
@@ -11,16 +22,45 @@ FEObjLoader::~FEObjLoader()
 
 }
 
-void FEObjLoader::ReadLine(std::stringstream& LineStream, FERawOBJData* Data)
+// Same characters as std::isspace in the default locale.
+static bool IsWhitespace(const char Character)
 {
-	std::string CurrentLine;
+	return Character == ' ' || (Character >= '\t' && Character <= '\r');
+}
 
-	LineStream >> CurrentLine;
+// Returns next part of the line that is separated by whitespace, empty if there is none.
+static std::string_view GetNextToken(const char*& Position, const char* LineEnd)
+{
+	while (Position < LineEnd && IsWhitespace(*Position))
+		Position++;
+
+	const char* TokenBegin = Position;
+	while (Position < LineEnd && !IsWhitespace(*Position))
+		Position++;
+
+	return std::string_view(TokenBegin, static_cast<size_t>(Position - TokenBegin));
+}
+
+template <typename NumberType>
+static NumberType ToNumber(std::string_view Text)
+{
+	NumberType Result = 0;
+	if (!Text.empty() && Text[0] == '+')
+		Text.remove_prefix(1);
+
+	std::from_chars(Text.data(), Text.data() + Text.size(), Result);
+	return Result;
+}
+
+void FEObjLoader::ReadLine(const char* LineBegin, const char* LineEnd, FERawOBJData* Data)
+{
+	const char* Position = LineBegin;
+	std::string CurrentLine(GetNextToken(Position, LineEnd));
 	// To lower case
 	std::transform(CurrentLine.begin(), CurrentLine.end(), CurrentLine.begin(), [](const unsigned char C) { return std::tolower(C); });
 
 	// if it is comment or object declaration or other not relevant info
-	if (CurrentLine[0] == '#' || CurrentLine[0] == 'o')
+	if (CurrentLine.empty() || CurrentLine[0] == '#' || CurrentLine[0] == 'o')
 	{
 		// get to the next line
 		return;
@@ -31,10 +71,7 @@ void FEObjLoader::ReadLine(std::stringstream& LineStream, FERawOBJData* Data)
 	{
 		glm::dvec3 NewVec;
 		for (int i = 0; i <= 2; i++)
-		{
-			LineStream >> CurrentLine;
-			NewVec[i] = std::stod(CurrentLine);
-		}
+			NewVec[i] = ToNumber<double>(GetNextToken(Position, LineEnd));
 
 		if (bUseDoublePrecisionForReadingCoordinates)
 		{
@@ -46,14 +83,15 @@ void FEObjLoader::ReadLine(std::stringstream& LineStream, FERawOBJData* Data)
 		}
 
 		// File could contain RGB.
-		if (!LineStream.eof())
+		if (Position < LineEnd)
 		{
 			for (int i = 0; i <= 2; i++)
 			{
-				if (!(LineStream >> CurrentLine) || CurrentLine.empty())
+				const std::string_view ColorToken = GetNextToken(Position, LineEnd);
+				if (ColorToken.empty())
 					break;
 
-				NewVec[i] = std::stof(CurrentLine);
+				NewVec[i] = ToNumber<float>(ColorToken);
 				bHaveColors = true;
 			}
 
@@ -67,10 +105,7 @@ void FEObjLoader::ReadLine(std::stringstream& LineStream, FERawOBJData* Data)
 
 		glm::vec2 NewVec;
 		for (int i = 0; i <= 1; i++)
-		{
-			LineStream >> CurrentLine;
-			NewVec[i] = std::stof(CurrentLine);
-		}
+			NewVec[i] = ToNumber<float>(GetNextToken(Position, LineEnd));
 
 		Data->RawTextureCoordinates.push_back(NewVec);
 	}
@@ -81,10 +116,7 @@ void FEObjLoader::ReadLine(std::stringstream& LineStream, FERawOBJData* Data)
 
 		glm::vec3 NewVector;
 		for (int i = 0; i <= 2; i++)
-		{
-			LineStream >> CurrentLine;
-			NewVector[i] = std::stof(CurrentLine);
-		}
+			NewVector[i] = ToNumber<float>(GetNextToken(Position, LineEnd));
 		
 		glm::vec3 NormalizedVector = glm::normalize(NewVector);
 
@@ -98,17 +130,19 @@ void FEObjLoader::ReadLine(std::stringstream& LineStream, FERawOBJData* Data)
 	{
 		for (int i = 0; i <= 2; i++)
 		{
-			LineStream >> CurrentLine;
-
-			std::stringstream TemporaryLineStream;
-			TemporaryLineStream << CurrentLine;
+			const std::string_view FaceVertex = GetNextToken(Position, LineEnd);
 
 			int Iterations = 0;
-			while (std::getline(TemporaryLineStream, CurrentLine, '/'))
+			size_t IndexBegin = 0;
+			while (IndexBegin < FaceVertex.size())
 			{
-				if (!CurrentLine.empty())
+				size_t IndexEnd = FaceVertex.find('/', IndexBegin);
+				if (IndexEnd == std::string_view::npos)
+					IndexEnd = FaceVertex.size();
+
+				if (IndexEnd != IndexBegin)
 				{
-					Data->RawIndices.push_back(std::stoi(CurrentLine));
+					Data->RawIndices.push_back(ToNumber<int>(FaceVertex.substr(IndexBegin, IndexEnd - IndexBegin)));
 				}
 				else
 				{
@@ -154,6 +188,7 @@ void FEObjLoader::ReadLine(std::stringstream& LineStream, FERawOBJData* Data)
 					Data->MaterialRecords.back().FaceCount++;
 				}
 				
+				IndexBegin = IndexEnd + 1;
 				Iterations++;
 			}
 		}
@@ -165,13 +200,24 @@ void FEObjLoader::ReadLine(std::stringstream& LineStream, FERawOBJData* Data)
 		if (Data->MaterialRecords.size() > 1)
 			Data->MaterialRecords.back().FacesSeenBefore = Data->MaterialRecords[Data->MaterialRecords.size() - 2].FacesSeenBefore + Data->MaterialRecords[Data->MaterialRecords.size() - 2].FaceCount;
 		
-		LineStream >> Data->MaterialRecords.back().Name;
+		Data->MaterialRecords.back().Name = GetNextToken(Position, LineEnd);
 	}
 	// file with materials data
 	else if (CurrentLine.find("mtllib") != std::string::npos)
 	{
-		LineStream >> MaterialFileName;
+		const std::string_view FileNameToken = GetNextToken(Position, LineEnd);
+		if (!FileNameToken.empty())
+			MaterialFileName = FileNameToken;
 	}
+}
+
+void FEObjLoader::ClearLoadedObjects()
+{
+	for (size_t i = 0; i < LoadedObjects.size(); i++)
+	{
+		delete LoadedObjects[i];
+	}
+	LoadedObjects.clear();
 }
 
 void FEObjLoader::ReadFile(const char* FileName)
@@ -183,11 +229,7 @@ void FEObjLoader::ReadFile(const char* FileName)
 	CurrentFilePath = FileName;
 	MaterialFileName = "";
 	CurrentMaterialObject = nullptr;
-	for (size_t i = 0; i < LoadedObjects.size(); i++)
-	{
-		delete LoadedObjects[i];
-	}
-	LoadedObjects.clear();
+	ClearLoadedObjects();
 	LoadedObjects.push_back(new FERawOBJData());
 
 	if (FileName == nullptr)
@@ -196,27 +238,35 @@ void FEObjLoader::ReadFile(const char* FileName)
 		return;
 	}
 
+	// File is read in blocks, text of whole file is never in memory. Unfinished line at the end of a block is carried to the next one.
 	std::ifstream File(FileName, std::ios::binary);
-	const auto Begin = File.tellg();
-	File.seekg(0, std::ios::end);
-	const auto End = File.tellg();
-	const auto FileSize = static_cast<size_t>(End - Begin);
-
-	File.seekg(0, 0);
-
-	std::string FileContent(FileSize, '\0');
-	File.read(FileContent.data(), static_cast<std::streamsize>(FileSize));
-
-	size_t LineStart = 0;
-	for (size_t i = 0; i < FileSize; i++)
+	const size_t BlockSize = 64 * 1024 * 1024;
+	std::string Block;
+	size_t UnfinishedLineSize = 0;
+	while (File)
 	{
-		if (FileContent[i] == '\n')
+		Block.resize(UnfinishedLineSize + BlockSize);
+		File.read(Block.data() + UnfinishedLineSize, static_cast<std::streamsize>(BlockSize));
+		const size_t BlockEnd = UnfinishedLineSize + static_cast<size_t>(File.gcount());
+
+		size_t LineStart = 0;
+		for (size_t i = UnfinishedLineSize; i < BlockEnd; i++)
 		{
-			ReadLine(std::stringstream(FileContent.substr(LineStart, i - LineStart)), LoadedObjects.back());
-			LineStart = i + 1;
+			if (Block[i] == '\n')
+			{
+				ReadLine(Block.data() + LineStart, Block.data() + i, LoadedObjects.back());
+				LineStart = i + 1;
+			}
 		}
+
+		UnfinishedLineSize = BlockEnd - LineStart;
+		std::memmove(Block.data(), Block.data() + LineStart, UnfinishedLineSize);
 	}
 
+	if (UnfinishedLineSize > 0)
+		ReadLine(Block.data(), Block.data() + UnfinishedLineSize, LoadedObjects.back());
+
+	Block = std::string();
 	if (MissingTextureCoordinateCount > 0)
 		LOG.Add("Texture coordinates were absent in " + std::to_string(MissingTextureCoordinateCount) + " face vertex descriptions in file " + CurrentFilePath + " in function FEObjLoader::ReadFile.", "FE_LOG_LOADING", FE_LOG_WARNING);
 
