@@ -262,6 +262,12 @@ file(GLOB Geometry_SRC
 file(GLOB Core_SRC
 	"Core/FocalEngineAPI.h"
 	"Core/FECoreIncludes.h"
+	"Core/FECurve.cpp"
+	"Core/FECurve.h"
+	"Core/FEEasing.cpp"
+	"Core/FEEasing.h"
+	"Core/FEGradient.cpp"
+	"Core/FEGradient.h"
 	"Core/FEObject.cpp"
 	"Core/FEObject.h"
 	"Core/FERandom.h"

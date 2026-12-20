@@ -6863,6 +6863,8 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["Acceleration"]["X"] = Emitter->Acceleration.x;
 		EmitterData["Acceleration"]["Y"] = Emitter->Acceleration.y;
 		EmitterData["Acceleration"]["Z"] = Emitter->Acceleration.z;
+		EmitterData["ColorOverLifetime"] = Emitter->ColorOverLifetime.ToJson();
+		EmitterData["SizeOverLifetime"] = Emitter->SizeOverLifetime.ToJson();
 
 		EmittersData.append(EmitterData);
 	}
@@ -6931,6 +6933,12 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("Acceleration"))
 			NewEmitter.Acceleration = glm::vec3(EmitterData["Acceleration"]["X"].asFloat(), EmitterData["Acceleration"]["Y"].asFloat(), EmitterData["Acceleration"]["Z"].asFloat());
+
+		if (EmitterData.isMember("ColorOverLifetime"))
+			NewEmitter.ColorOverLifetime.FromJson(EmitterData["ColorOverLifetime"]);
+
+		if (EmitterData.isMember("SizeOverLifetime"))
+			NewEmitter.SizeOverLifetime.FromJson(EmitterData["SizeOverLifetime"]);
 
 		NewParticleEffect->AddEmitter(NewEmitter);
 	}

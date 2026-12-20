@@ -274,8 +274,9 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	InstanceData.resize(Pool.AliveCount);
 	for (size_t i = 0; i < Pool.AliveCount; i++)
 	{
-		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[i], Emitter.StartSize);
-		InstanceData[i].Color = Emitter.StartColor;
+		const float PartOfLifetime = Pool.Ages[i] / Pool.Lifetimes[i];
+		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[i], Emitter.StartSize * Emitter.SizeOverLifetime.GetValue(PartOfLifetime));
+		InstanceData[i].Color = Emitter.StartColor * Emitter.ColorOverLifetime.GetColor(PartOfLifetime);
 	}
 
 	// New storage on every upload, so the driver does not wait for the GPU to finish the previous draw from this buffer.
