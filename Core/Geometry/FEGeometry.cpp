@@ -1,4 +1,5 @@
 #include "FEGeometry.h"
+#include <array>
 using namespace FocalEngine;
 
 #ifdef FOCAL_ENGINE_SHARED
@@ -430,7 +431,7 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& T
 		return true;
 
 	// We will define 6 rays that represent 3 sides of triangle, for each side we will define 2 rays.
-	std::vector<std::pair<glm::dvec3, glm::dvec3>> TriangleSidesRays = {
+	const std::array<std::pair<glm::dvec3, glm::dvec3>, 6> TriangleSidesRays = { {
 		// Edge 1: Vertex 0 to Vertex 1 and Vertex 1 to Vertex 0
 		{TriangleVertices[0], TriangleVertices[1] - TriangleVertices[0]},
 		{TriangleVertices[1], TriangleVertices[0] - TriangleVertices[1]},
@@ -440,14 +441,15 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& T
 		// Edge 3: Vertex 2 to Vertex 0 and Vertex 0 to Vertex 2
 		{TriangleVertices[2], TriangleVertices[0] - TriangleVertices[2]},
 		{TriangleVertices[0], TriangleVertices[2] - TriangleVertices[0]},
-	};
+	} };
 
+	std::vector<glm::dvec3> LocalResult;
 	for (int i = 0; i < TriangleSidesRays.size(); i += 2)
 	{
 		glm::dvec3 Origin = TriangleSidesRays[i].first;
 		glm::dvec3 Direction = glm::normalize(TriangleSidesRays[i].second);
 
-		std::vector<glm::dvec3> LocalResult;
+		LocalResult.clear();
 
 		// If a ray originating from an edge of the AABB intersects with the triangle...
 		if (AABB.RayIntersect(Origin, Direction, LocalResult))
@@ -461,8 +463,6 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& T
 			Origin = TriangleSidesRays[i + 1].first;
 			Direction = glm::normalize(TriangleSidesRays[i + 1].second);
 
-			std::vector<glm::dvec3> LocalResult;
-
 			if (AABB.RayIntersect(Origin, Direction, LocalResult))
 			{
 				for (auto HitPoint : LocalResult)
@@ -473,20 +473,21 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& T
 	}
 
 	// Calculate the 8 corners of the AABB to use them for generating rays.
-	std::vector<glm::vec3> Corners;
-	// Bottom face corners
-	Corners.push_back(AABB.GetMin());
-	Corners.push_back(glm::vec3(AABB.GetMin().x, AABB.GetMin().y, AABB.GetMax().z));
-	Corners.push_back(glm::vec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMin().z));
-	Corners.push_back(glm::vec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMax().z));
-	// Top face corners
-	Corners.push_back(glm::vec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMin().z));
-	Corners.push_back(glm::vec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMax().z));
-	Corners.push_back(glm::vec3(AABB.GetMax().x, AABB.GetMax().y, AABB.GetMin().z));
-	Corners.push_back(AABB.GetMax());
+	const std::array<glm::vec3, 8> Corners = {
+		// Bottom face corners
+		AABB.GetMin(),
+		glm::vec3(AABB.GetMin().x, AABB.GetMin().y, AABB.GetMax().z),
+		glm::vec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMin().z),
+		glm::vec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMax().z),
+		// Top face corners
+		glm::vec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMin().z),
+		glm::vec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMax().z),
+		glm::vec3(AABB.GetMax().x, AABB.GetMax().y, AABB.GetMin().z),
+		AABB.GetMax()
+	};
 
 	// Define the rays along the edges of the AABB.
-	std::vector<std::pair<glm::vec3, glm::vec3>> EdgesRays = {
+	const std::array<std::pair<glm::vec3, glm::vec3>, 12> EdgesRays = { {
 		// Bottom face edges
 		{Corners[0], Corners[1] - Corners[0]},
 		{Corners[1], Corners[3] - Corners[1]},
@@ -502,7 +503,7 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& T
 		{Corners[1], Corners[5] - Corners[1]},
 		{Corners[3], Corners[7] - Corners[3]},
 		{Corners[2], Corners[6] - Corners[2]}
-	};
+	} };
 
 	// Test each edge of the AABB as a ray to check for intersections with the triangle.
 	for (const auto& Ray : EdgesRays)
@@ -536,7 +537,7 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 		return true;
 
 	// We will define 6 rays that represent 3 sides of triangle, for each side we will define 2 rays.
-	std::vector<std::pair<glm::dvec3, glm::dvec3>> TriangleSidesRays = {
+	const std::array<std::pair<glm::dvec3, glm::dvec3>, 6> TriangleSidesRays = { {
 		// Edge 1: Vertex 0 to Vertex 1 and Vertex 1 to Vertex 0
 		{TriangleVertices[0], TriangleVertices[1] - TriangleVertices[0]},
 		{TriangleVertices[1], TriangleVertices[0] - TriangleVertices[1]},
@@ -546,14 +547,15 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 		// Edge 3: Vertex 2 to Vertex 0 and Vertex 0 to Vertex 2
 		{TriangleVertices[2], TriangleVertices[0] - TriangleVertices[2]},
 		{TriangleVertices[0], TriangleVertices[2] - TriangleVertices[0]},
-	};
+	} };
 
+	std::vector<glm::dvec3> LocalResult;
 	for (int i = 0; i < TriangleSidesRays.size(); i += 2)
 	{
 		glm::dvec3 Origin = TriangleSidesRays[i].first;
 		glm::dvec3 Direction = glm::normalize(TriangleSidesRays[i].second);
 
-		std::vector<glm::dvec3> LocalResult;
+		LocalResult.clear();
 
 		// If a ray originating from an edge of the AABB intersects with the triangle...
 		if (AABB.RayIntersect(Origin, Direction, LocalResult))
@@ -567,8 +569,6 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 			Origin = TriangleSidesRays[i + 1].first;
 			Direction = glm::normalize(TriangleSidesRays[i + 1].second);
 
-			std::vector<glm::dvec3> LocalResult;
-
 			if (AABB.RayIntersect(Origin, Direction, LocalResult))
 			{
 				for (auto HitPoint : LocalResult)
@@ -579,20 +579,21 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 	}
 
 	// Calculate the 8 corners of the AABB to use them for generating rays.
-	std::vector<glm::dvec3> Corners;
-	// Bottom face corners
-	Corners.push_back(AABB.GetMin());
-	Corners.push_back(glm::dvec3(AABB.GetMin().x, AABB.GetMin().y, AABB.GetMax().z));
-	Corners.push_back(glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMin().z));
-	Corners.push_back(glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMax().z));
-	// Top face corners
-	Corners.push_back(glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMin().z));
-	Corners.push_back(glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMax().z));
-	Corners.push_back(glm::dvec3(AABB.GetMax().x, AABB.GetMax().y, AABB.GetMin().z));
-	Corners.push_back(AABB.GetMax());
+	const std::array<glm::dvec3, 8> Corners = {
+		// Bottom face corners
+		glm::dvec3(AABB.GetMin()),
+		glm::dvec3(AABB.GetMin().x, AABB.GetMin().y, AABB.GetMax().z),
+		glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMin().z),
+		glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMax().z),
+		// Top face corners
+		glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMin().z),
+		glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMax().z),
+		glm::dvec3(AABB.GetMax().x, AABB.GetMax().y, AABB.GetMin().z),
+		glm::dvec3(AABB.GetMax())
+	};
 
 	// Define the rays along the edges of the AABB.
-	std::vector<std::pair<glm::dvec3, glm::dvec3>> EdgesRays = {
+	const std::array<std::pair<glm::dvec3, glm::dvec3>, 12> EdgesRays = { {
 		// Bottom face edges
 		{Corners[0], Corners[1] - Corners[0]},
 		{Corners[1], Corners[3] - Corners[1]},
@@ -608,7 +609,7 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 		{Corners[1], Corners[5] - Corners[1]},
 		{Corners[3], Corners[7] - Corners[3]},
 		{Corners[2], Corners[6] - Corners[2]}
-	};
+	} };
 
 	// Test each edge of the AABB as a ray to check for intersections with the triangle.
 	for (const auto& Ray : EdgesRays)
@@ -633,7 +634,7 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 	return false;
 }
 
-std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vector<glm::dvec3> TriangleVertices)
+std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vector<glm::dvec3>& TriangleVertices)
 {
 	std::vector<glm::dvec3> Result;
 
@@ -641,7 +642,7 @@ std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vec
 		return Result;
 
 	// We will define 6 rays that represent 3 sides of triangle, for each side we will define 2 rays.
-	std::vector<std::pair<glm::dvec3, glm::dvec3>> TriangleSidesRays = {
+	const std::array<std::pair<glm::dvec3, glm::dvec3>, 6> TriangleSidesRays = { {
 		// Edge 1: Vertex 0 to Vertex 1 and Vertex 1 to Vertex 0
 		{TriangleVertices[0], TriangleVertices[1] - TriangleVertices[0]},
 		{TriangleVertices[1], TriangleVertices[0] - TriangleVertices[1]},
@@ -651,15 +652,16 @@ std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vec
 		// Edge 3: Vertex 2 to Vertex 0 and Vertex 0 to Vertex 2
 		{TriangleVertices[2], TriangleVertices[0] - TriangleVertices[2]},
 		{TriangleVertices[0], TriangleVertices[2] - TriangleVertices[0]},
-	};
+	} };
 
+	std::vector<glm::dvec3> LocalResult;
 	for (int i=0; i < TriangleSidesRays.size(); i+=2)
 	{
 		glm::dvec3 Origin = TriangleSidesRays[i].first;
 		glm::dvec3 Direction = glm::normalize(TriangleSidesRays[i].second);
 
 		//float Distance = 0.0f;
-		std::vector<glm::dvec3> LocalResult;
+		LocalResult.clear();
 
 		// If a ray originating from an edge of the AABB intersects with the triangle...
 		if (AABB.RayIntersect(Origin, Direction, LocalResult))
@@ -675,8 +677,6 @@ std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vec
 		{
 			Origin = TriangleSidesRays[i + 1].first;
 			Direction = glm::normalize(TriangleSidesRays[i + 1].second);
-
-			std::vector<glm::dvec3> LocalResult;
 
 			if (AABB.RayIntersect(Origin, Direction, LocalResult))
 			{
@@ -713,20 +713,21 @@ std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vec
 	}
 
 	// Calculate the 8 corners of the AABB to use them for generating rays.
-	std::vector<glm::dvec3> Corners;
-	// Bottom face corners
-	Corners.push_back(AABB.GetMin());
-	Corners.push_back(glm::dvec3(AABB.GetMin().x, AABB.GetMin().y, AABB.GetMax().z));
-	Corners.push_back(glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMin().z));
-	Corners.push_back(glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMax().z));
-	// Top face corners
-	Corners.push_back(glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMin().z));
-	Corners.push_back(glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMax().z));
-	Corners.push_back(glm::dvec3(AABB.GetMax().x, AABB.GetMax().y, AABB.GetMin().z));
-	Corners.push_back(AABB.GetMax());
+	const std::array<glm::dvec3, 8> Corners = {
+		// Bottom face corners
+		glm::dvec3(AABB.GetMin()),
+		glm::dvec3(AABB.GetMin().x, AABB.GetMin().y, AABB.GetMax().z),
+		glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMin().z),
+		glm::dvec3(AABB.GetMin().x, AABB.GetMax().y, AABB.GetMax().z),
+		// Top face corners
+		glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMin().z),
+		glm::dvec3(AABB.GetMax().x, AABB.GetMin().y, AABB.GetMax().z),
+		glm::dvec3(AABB.GetMax().x, AABB.GetMax().y, AABB.GetMin().z),
+		glm::dvec3(AABB.GetMax())
+	};
 
 	// Define the rays along the edges of the AABB.
-	std::vector<std::pair<glm::dvec3, glm::dvec3>> EdgesRays = {
+	const std::array<std::pair<glm::dvec3, glm::dvec3>, 12> EdgesRays = { {
 		// Bottom face edges
 		{Corners[0], Corners[1] - Corners[0]},
 		{Corners[1], Corners[3] - Corners[1]},
@@ -742,7 +743,7 @@ std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vec
 		{Corners[1], Corners[5] - Corners[1]},
 		{Corners[3], Corners[7] - Corners[3]},
 		{Corners[2], Corners[6] - Corners[2]}
-	};
+	} };
 
 	// Test each edge of the AABB as a ray to check for intersections with the triangle.
 	for (const auto& Ray : EdgesRays)
@@ -813,6 +814,7 @@ glm::dvec3 FEGeometry::CreateMouseRayToWorld(const double MouseScreenX, const do
 std::vector<FELine> FEGeometry::GetAABBEdges(const FEAABB& AABB)
 {
 	std::vector<FELine> Result;
+	Result.reserve(12);
 	// Bottom plane.
 	Result.push_back(FELine(AABB.GetMin(), glm::vec3(AABB.GetMax()[0], AABB.GetMin()[1], AABB.GetMin()[2])));
 	Result.push_back(FELine(AABB.GetMin(), glm::vec3(AABB.GetMin()[0], AABB.GetMin()[1], AABB.GetMax()[2])));

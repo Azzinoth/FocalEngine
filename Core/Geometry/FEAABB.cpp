@@ -704,20 +704,18 @@ glm::vec3 FEAABB::GetApproximateForwardDirection() const
 	return Result;
 }
 
-std::vector<glm::vec3> FEAABB::GetCorners() const
+std::array<glm::vec3, 8> FEAABB::GetCorners() const
 {
-	std::vector<glm::vec3> Result;
-	
-	// Bottom face
-	Result.push_back(glm::vec3(Min.x, Min.y, Min.z));
-	Result.push_back(glm::vec3(Max.x, Min.y, Min.z));
-	Result.push_back(glm::vec3(Max.x, Min.y, Max.z));
-	Result.push_back(glm::vec3(Min.x, Min.y, Max.z));
-	// Top face
-	Result.push_back(glm::vec3(Min.x, Max.y, Min.z));
-	Result.push_back(glm::vec3(Max.x, Max.y, Min.z));
-	Result.push_back(glm::vec3(Max.x, Max.y, Max.z));
-	Result.push_back(glm::vec3(Min.x, Max.y, Max.z));
-	
-	return Result;
+	return {
+		// Bottom face
+		glm::vec3(Min.x, Min.y, Min.z),
+		glm::vec3(Max.x, Min.y, Min.z),
+		glm::vec3(Max.x, Min.y, Max.z),
+		glm::vec3(Min.x, Min.y, Max.z),
+		// Top face
+		glm::vec3(Min.x, Max.y, Min.z),
+		glm::vec3(Max.x, Max.y, Min.z),
+		glm::vec3(Max.x, Max.y, Max.z),
+		glm::vec3(Min.x, Max.y, Max.z)
+	};
 }
