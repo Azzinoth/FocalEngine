@@ -251,7 +251,7 @@ void FEParticleSystem::Render(FEEntity* Entity, FEEntity* Camera)
 	ParticleShader->Start();
 	ParticleShader->UpdateUniformData("FEViewMatrix", CameraComponent.GetViewMatrix());
 	ParticleShader->UpdateUniformData("FEProjectionMatrix", CameraComponent.GetProjectionMatrix());
-	ParticleShader->LoadUniformsDataToGPU();
+	ParticleShader->UpdateUniformData("FEGamma", CameraComponent.GetGamma());
 
 	FE_GL_ERROR(glBindVertexArray(ParticleVAO));
 	// Emitters are drawn in their order in the effect.
@@ -285,7 +285,17 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	FE_GL_ERROR(glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(Pool.AliveCount * sizeof(FEParticleInstanceData)), InstanceData.data(), GL_STREAM_DRAW));
 	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
 
+	// Texture that was deleted is not found, particles are drawn without it.
+	FETexture* Texture = RESOURCE_MANAGER.GetTexture(Emitter.TextureID);
+	ParticleShader->UpdateUniformData("HasTexture", Texture != nullptr ? 1 : 0);
+	ParticleShader->LoadUniformsDataToGPU();
+	if (Texture != nullptr)
+		Texture->Bind(0);
+
 	FE_GL_ERROR(glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, static_cast<GLsizei>(Pool.AliveCount)));
+
+	if (Texture != nullptr)
+		Texture->UnBind();
 }
 
 bool FEParticleSystem::IsDebugDrawEnabled() const

@@ -6861,6 +6861,7 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["Acceleration"]["Z"] = Emitter->Acceleration.z;
 		EmitterData["ColorOverLifetime"] = Emitter->ColorOverLifetime.ToJson();
 		EmitterData["SizeOverLifetime"] = Emitter->SizeOverLifetime.ToJson();
+		EmitterData["TextureID"] = UNIQUE_ID.ToString(Emitter->TextureID);
 
 		EmittersData.append(EmitterData);
 	}
@@ -6935,6 +6936,9 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("SizeOverLifetime"))
 			NewEmitter.SizeOverLifetime.FromJson(EmitterData["SizeOverLifetime"]);
+
+		if (EmitterData.isMember("TextureID"))
+			NewEmitter.TextureID = UNIQUE_ID.FromString(EmitterData["TextureID"].asString());
 
 		NewParticleEffect->AddEmitter(NewEmitter);
 	}

@@ -34,6 +34,7 @@ namespace FocalEngine
 		glm::vec3 Acceleration = glm::vec3(0.0f, -9.81f, 0.0f);
 		FEGradient ColorOverLifetime;
 		FECurve SizeOverLifetime = FECurve(1.0f);
+		FEUUID TextureID;
 	};
 
 	class FEParticleEffect : public FEObject
