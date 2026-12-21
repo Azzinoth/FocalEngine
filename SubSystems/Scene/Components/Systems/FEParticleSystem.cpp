@@ -1,6 +1,7 @@
 #include "FEParticleSystem.h"
 #include "../../Renderer/FERenderer.h"
 #include "../../Core/FERandom.h"
+#include <bit>
 using namespace FocalEngine;
 
 #ifdef FOCAL_ENGINE_SHARED
@@ -262,21 +263,42 @@ void FEParticleSystem::Render(FEEntity* Entity, FEEntity* Camera)
 		if (PoolIterator == ParticleComponent.EmitterPools.end() || PoolIterator->second.AliveCount == 0)
 			continue;
 
-		RenderPool(PoolIterator->second, *Emitter);
+		RenderPool(PoolIterator->second, *Emitter, CameraComponent.GetViewMatrix());
 	}
 	FE_GL_ERROR(glBindVertexArray(0));
 
 	ParticleShader->Stop();
 }
 
-void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter)
+void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& ViewMatrix)
 {
+	// Translucent and PremultipliedAlpha look right only when far particles are drawn first, other modes look the same in any order.
+	const bool bFarParticlesAreDrawnFirst = Emitter.BlendMode == FEBlendMode::Translucent || Emitter.BlendMode == FEBlendMode::PremultipliedAlpha;
+	if (bFarParticlesAreDrawnFirst)
+	{
+		// Camera looks along negative Z of view space, so a far particle has a smaller depth.
+		const glm::vec3 ViewDepthAxis = glm::vec3(ViewMatrix[0][2], ViewMatrix[1][2], ViewMatrix[2][2]);
+		DrawOrderKeys.resize(Pool.AliveCount);
+		for (size_t i = 0; i < Pool.AliveCount; i++)
+		{
+			// Bits of a float are changed so that they are in the order of the numbers.
+			uint32_t DepthBits = std::bit_cast<uint32_t>(glm::dot(ViewDepthAxis, Pool.Positions[i]));
+			DepthBits ^= (DepthBits >> 31) != 0 ? 0xFFFFFFFF : 0x80000000;
+			// Seed does not change while a particle is alive, so particles with the same depth keep their order.
+			DrawOrderKeys[i] = { (static_cast<uint64_t>(DepthBits) << 32) | Pool.Seeds[i], static_cast<uint32_t>(i) };
+		}
+
+		// 8 passes of 8 bits, with more bits in a pass its tables do not fit in the stack.
+		entt::radix_sort<8, 64>{}(DrawOrderKeys.begin(), DrawOrderKeys.end(), [](const FEParticleDrawOrderKey& Key) { return Key.DepthAndSeed; });
+	}
+
 	InstanceData.resize(Pool.AliveCount);
 	for (size_t i = 0; i < Pool.AliveCount; i++)
 	{
-		const float PartOfLifetime = Pool.Ages[i] / Pool.Lifetimes[i];
+		const size_t ParticleIndex = bFarParticlesAreDrawnFirst ? DrawOrderKeys[i].ParticleIndex : i;
+		const float PartOfLifetime = Pool.Ages[ParticleIndex] / Pool.Lifetimes[ParticleIndex];
 		const float Size = std::max(0.0f, Emitter.StartSize * Emitter.SizeOverLifetime.GetValue(PartOfLifetime));
-		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[i], Size);
+		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[ParticleIndex], Size);
 		InstanceData[i].Color = Emitter.StartColor * Emitter.ColorOverLifetime.GetColor(PartOfLifetime);
 	}
 

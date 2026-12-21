@@ -26,9 +26,17 @@ namespace FocalEngine
 		GLuint InstanceBuffer = 0;
 		std::vector<FEParticleInstanceData> InstanceData;
 
+		struct FEParticleDrawOrderKey
+		{
+			// Depth in view space is in the high half, seed of the particle is in the low half.
+			uint64_t DepthAndSeed;
+			uint32_t ParticleIndex;
+		};
+		std::vector<FEParticleDrawOrderKey> DrawOrderKeys;
+
 		void InitializeRenderingBuffers();
 		void Render(FEEntity* Entity, FEEntity* Camera);
-		void RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter);
+		void RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& ViewMatrix);
 
 		bool bDebugDrawEnabled = false;
 		void DebugDrawPool(const FEParticlePool& Pool);

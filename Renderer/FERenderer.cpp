@@ -1736,6 +1736,10 @@ void FERenderer::RenderParticles(FEScene* CurrentScene, FEEntity* MainCameraEnti
 	FE_GL_ERROR(glEnable(GL_BLEND));
 	FE_GL_ERROR(glDepthMask(GL_FALSE));
 
+	// Camera looks along negative Z of view space, so a far entity has a smaller depth.
+	const glm::mat4 ViewMatrix = MainCameraEntity->GetComponent<FECameraComponent>().GetViewMatrix();
+	const glm::vec3 ViewDepthAxis = glm::vec3(ViewMatrix[0][2], ViewMatrix[1][2], ViewMatrix[2][2]);
+	std::vector<std::pair<float, FEEntity*>> EntitiesWithViewDepth;
 	entt::basic_view ParticlesView = CurrentScene->Registry.view<FEParticleComponent, FETransformComponent>();
 	for (auto [EnTTEntity, ParticleComponent, TransformComponent] : ParticlesView.each())
 	{
@@ -1743,8 +1747,14 @@ void FERenderer::RenderParticles(FEScene* CurrentScene, FEEntity* MainCameraEnti
 		if (Entity == nullptr || !Entity->IsVisible())
 			continue;
 
-		PARTICLE_SYSTEM.Render(Entity, MainCameraEntity);
+		EntitiesWithViewDepth.push_back({ glm::dot(ViewDepthAxis, TransformComponent.GetPosition(FE_WORLD_SPACE)), Entity });
 	}
+
+	// Entities are drawn from far to near with any blend mode, because a result of two different modes depends on their order.
+	// Entities with the same depth are ordered by their address, so they do not swap from frame to frame.
+	std::sort(EntitiesWithViewDepth.begin(), EntitiesWithViewDepth.end());
+	for (const std::pair<float, FEEntity*>& EntityWithViewDepth : EntitiesWithViewDepth)
+		PARTICLE_SYSTEM.Render(EntityWithViewDepth.second, MainCameraEntity);
 
 	FE_GL_ERROR(glDepthMask(GL_TRUE));
 	FE_GL_ERROR(glDisable(GL_BLEND));
