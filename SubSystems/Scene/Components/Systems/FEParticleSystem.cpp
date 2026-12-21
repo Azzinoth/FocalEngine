@@ -151,7 +151,7 @@ void FEParticleSystem::IndividualUpdate(FEEntity* Entity, const float DeltaTime)
 {
 	FEParticleComponent& ParticleComponent = Entity->GetComponent<FEParticleComponent>();
 	FEParticleEffect* ParticleEffect = ParticleComponent.GetParticleEffect();
-	if (ParticleEffect == nullptr)
+	if (ParticleEffect == nullptr || ParticleComponent.IsFinished())
 		return;
 
 	auto PoolIterator = ParticleComponent.EmitterPools.begin();
@@ -175,7 +175,7 @@ void FEParticleSystem::IndividualUpdate(FEEntity* Entity, const float DeltaTime)
 	{
 		FEParticleEmitter* Emitter = ParticleEffect->GetEmitter(i);
 		FEParticlePool& Pool = ParticleComponent.EmitterPools[Emitter->ID];
-		UpdatePool(Pool, *Emitter, EmitterWorldMatrix, DeltaTime, PlaybackTimeBeforeUpdate);
+		UpdatePool(Pool, *Emitter, EmitterWorldMatrix, DeltaTime, PlaybackTimeBeforeUpdate, ParticleComponent.bEmitting);
 
 		if (bDebugDrawEnabled)
 			DebugDrawPool(Pool);
@@ -213,7 +213,7 @@ static size_t GetCountOfBurstRepeats(const FEParticleBurst& Burst, const FEParti
 	return static_cast<size_t>(std::max(CycleAfterLast - FirstCycle, 0.0));
 }
 
-void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix, const float DeltaTime, const double PlaybackTimeBeforeUpdate)
+void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix, const float DeltaTime, const double PlaybackTimeBeforeUpdate, const bool bEmitting)
 {
 	if (Pool.GetCapacity() != Emitter.MaxParticleCount)
 		Pool.SetCapacity(Emitter.MaxParticleCount);
@@ -240,7 +240,7 @@ void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter&
 	if (!Emitter.bLooping)
 		EmissionEndTime = std::min(EmissionEndTime, static_cast<double>(Emitter.Duration));
 
-	if (EmissionEndTime <= EmissionStartTime)
+	if (!bEmitting || EmissionEndTime <= EmissionStartTime)
 		return;
 
 	// Bursts take places in the pool before the rate does.
@@ -404,7 +404,12 @@ void FEParticleSystem::DuplicateParticleComponent(FEEntity* SourceEntity, FEEnti
 	if (SourceEntity == nullptr || TargetEntity == nullptr || !SourceEntity->HasComponent<FEParticleComponent>())
 		return;
 
-	TargetEntity->AddComponent<FEParticleComponent>(SourceEntity->GetComponent<FEParticleComponent>().GetParticleEffect());
+	const FEParticleComponent& SourceComponent = SourceEntity->GetComponent<FEParticleComponent>();
+	TargetEntity->AddComponent<FEParticleComponent>(SourceComponent.GetParticleEffect());
+	FEParticleComponent& TargetComponent = TargetEntity->GetComponent<FEParticleComponent>();
+	TargetComponent.SetPlayOnStartEnabled(SourceComponent.IsPlayOnStartEnabled());
+	if (!TargetComponent.IsPlayOnStartEnabled())
+		TargetComponent.Stop();
 }
 
 Json::Value FEParticleSystem::ParticleComponentToJson(FEEntity* Entity)
@@ -416,7 +421,9 @@ Json::Value FEParticleSystem::ParticleComponentToJson(FEEntity* Entity)
 		return Root;
 	}
 
-	FEParticleEffect* ParticleEffect = Entity->GetComponent<FEParticleComponent>().GetParticleEffect();
+	const FEParticleComponent& ParticleComponent = Entity->GetComponent<FEParticleComponent>();
+	Root["PlayOnStart"] = ParticleComponent.IsPlayOnStartEnabled();
+	FEParticleEffect* ParticleEffect = ParticleComponent.GetParticleEffect();
 	if (ParticleEffect == nullptr)
 	{
 		Root["ParticleEffectID"] = "none";
@@ -438,6 +445,11 @@ void FEParticleSystem::ParticleComponentFromJson(FEEntity* Entity, const Json::V
 	if (!Entity->HasComponent<FEParticleComponent>() && !Entity->AddComponent<FEParticleComponent>())
 		return;
 
+	FEParticleComponent& ParticleComponent = Entity->GetComponent<FEParticleComponent>();
+	if (Root.isMember("PlayOnStart"))
+		ParticleComponent.SetPlayOnStartEnabled(Root["PlayOnStart"].asBool());
+
+	// SetParticleEffect() starts the effect or leaves it waiting for Play(), so play on start is set before it.
 	FEParticleEffect* ParticleEffect = RESOURCE_MANAGER.GetParticleEffect(UNIQUE_ID.FromString(Root["ParticleEffectID"].asString()));
-	Entity->GetComponent<FEParticleComponent>().SetParticleEffect(ParticleEffect);
+	ParticleComponent.SetParticleEffect(ParticleEffect);
 }
