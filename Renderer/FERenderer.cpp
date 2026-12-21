@@ -1732,14 +1732,11 @@ void FERenderer::RenderDebugLines(FEScene* CurrentScene, FEEntity* MainCameraEnt
 
 void FERenderer::RenderParticles(FEScene* CurrentScene, FEEntity* MainCameraEntity, FECameraRenderingData* CurrentCameraRenderingData)
 {
-	// Blend function is chosen for each emitter. Particles are hidden by geometry in front of them, but do not write depth.
-	FE_GL_ERROR(glEnable(GL_BLEND));
-	FE_GL_ERROR(glDepthMask(GL_FALSE));
-
 	// Camera looks along negative Z of view space, so a far entity has a smaller depth.
 	const glm::mat4 ViewMatrix = MainCameraEntity->GetComponent<FECameraComponent>().GetViewMatrix();
 	const glm::vec3 ViewDepthAxis = glm::vec3(ViewMatrix[0][2], ViewMatrix[1][2], ViewMatrix[2][2]);
 	std::vector<std::pair<float, FEEntity*>> EntitiesWithViewDepth;
+	bool bParticlesFadeInFrontOfSceneGeometry = false;
 	entt::basic_view ParticlesView = CurrentScene->Registry.view<FEParticleComponent, FETransformComponent>();
 	for (auto [EnTTEntity, ParticleComponent, TransformComponent] : ParticlesView.each())
 	{
@@ -1748,14 +1745,39 @@ void FERenderer::RenderParticles(FEScene* CurrentScene, FEEntity* MainCameraEnti
 			continue;
 
 		EntitiesWithViewDepth.push_back({ glm::dot(ViewDepthAxis, TransformComponent.GetPosition(FE_WORLD_SPACE)), Entity });
+		FEParticleEffect* ParticleEffect = ParticleComponent.GetParticleEffect();
+		for (size_t i = 0; ParticleEffect != nullptr && i < ParticleEffect->GetEmitterCount(); i++)
+			bParticlesFadeInFrontOfSceneGeometry |= ParticleEffect->GetEmitter(i)->FadeDistanceToSceneGeometry > 0.0f;
 	}
 
 	// Entities are drawn from far to near with any blend mode, because a result of two different modes depends on their order.
 	// Entities with the same depth are ordered by their address, so they do not swap from frame to frame.
 	std::sort(EntitiesWithViewDepth.begin(), EntitiesWithViewDepth.end());
-	// Depth of the G-buffer is not attached to the framebuffer that particles are drawn to, so it can be read while they are drawn.
-	// Forward_Simplified pipeline has no G-buffer, particles do not fade in front of scene geometry there.
-	FETexture* SceneDepthTexture = CurrentCameraRenderingData->GBuffer == nullptr ? nullptr : CurrentCameraRenderingData->GBuffer->GFrameBuffer->GetDepthAttachment();
+	// Particles that fade in front of scene geometry read the scene depth, and a depth that is attached to the framebuffer they are drawn to can not be read.
+	FETexture* SceneDepthTexture = nullptr;
+	if (CurrentCameraRenderingData->GBuffer != nullptr)
+	{
+		SceneDepthTexture = CurrentCameraRenderingData->GBuffer->GFrameBuffer->GetDepthAttachment();
+	}
+	else if (bParticlesFadeInFrontOfSceneGeometry)
+	{
+		// Forward_Simplified pipeline has no G-buffer, its only depth is the attached one, so it is copied.
+		FEFramebuffer* SceneToTextureFB = CurrentCameraRenderingData->SceneToTextureFB;
+		if (CurrentCameraRenderingData->SceneDepthCopyFB == nullptr)
+			CurrentCameraRenderingData->SceneDepthCopyFB = RESOURCE_MANAGER.CreateFramebuffer(FE_DEPTH_ATTACHMENT, SceneToTextureFB->GetWidth(), SceneToTextureFB->GetHeight());
+
+		FE_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, SceneToTextureFB->FBO));
+		FE_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, CurrentCameraRenderingData->SceneDepthCopyFB->FBO));
+		FE_GL_ERROR(glBlitFramebuffer(0, 0, SceneToTextureFB->GetWidth(), SceneToTextureFB->GetHeight(),
+									  0, 0, SceneToTextureFB->GetWidth(), SceneToTextureFB->GetHeight(),
+									  GL_DEPTH_BUFFER_BIT, GL_NEAREST));
+		SceneToTextureFB->Bind();
+		SceneDepthTexture = CurrentCameraRenderingData->SceneDepthCopyFB->GetDepthAttachment();
+	}
+
+	// Blend function is chosen for each emitter. Particles are hidden by geometry in front of them, but do not write depth.
+	FE_GL_ERROR(glEnable(GL_BLEND));
+	FE_GL_ERROR(glDepthMask(GL_FALSE));
 	for (const std::pair<float, FEEntity*>& EntityWithViewDepth : EntitiesWithViewDepth)
 		PARTICLE_SYSTEM.Render(EntityWithViewDepth.second, MainCameraEntity, SceneDepthTexture);
 

@@ -77,9 +77,13 @@ namespace FocalEngine
 		FETexture* SceneColorScratchTexture = nullptr;
 		FETexture* CurrentSceneColorSourceTexture = nullptr;
 
+		// Copy of the scene depth for particles that fade in front of scene geometry in Forward_Simplified pipeline, it is created when it is first needed.
+		FEFramebuffer* SceneDepthCopyFB = nullptr;
+
 		~FECameraRenderingData()
 		{
 			delete SceneToTextureFB;
+			delete SceneDepthCopyFB;
 			delete GBuffer;
 			delete SSAO;
 			delete DepthPyramid;
