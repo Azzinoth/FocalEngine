@@ -241,7 +241,7 @@ void FEParticleSystem::DebugDrawPool(const FEParticlePool& Pool)
 	}
 }
 
-void FEParticleSystem::Render(FEEntity* Entity, FEEntity* Camera)
+void FEParticleSystem::Render(FEEntity* Entity, FEEntity* Camera, FETexture* SceneDepthTexture)
 {
 	FEParticleComponent& ParticleComponent = Entity->GetComponent<FEParticleComponent>();
 	FEParticleEffect* ParticleEffect = ParticleComponent.GetParticleEffect();
@@ -253,6 +253,10 @@ void FEParticleSystem::Render(FEEntity* Entity, FEEntity* Camera)
 	ParticleShader->UpdateUniformData("FEViewMatrix", CameraComponent.GetViewMatrix());
 	ParticleShader->UpdateUniformData("FEProjectionMatrix", CameraComponent.GetProjectionMatrix());
 	ParticleShader->UpdateUniformData("FEGamma", CameraComponent.GetGamma());
+	ParticleShader->UpdateUniformData("FENearPlane", CameraComponent.GetNearPlane());
+	ParticleShader->UpdateUniformData("FEFarPlane", CameraComponent.GetFarPlane());
+	if (SceneDepthTexture != nullptr)
+		SceneDepthTexture->Bind(1);
 
 	FE_GL_ERROR(glBindVertexArray(ParticleVAO));
 	// Emitters are drawn in their order in the effect.
@@ -263,14 +267,17 @@ void FEParticleSystem::Render(FEEntity* Entity, FEEntity* Camera)
 		if (PoolIterator == ParticleComponent.EmitterPools.end() || PoolIterator->second.AliveCount == 0)
 			continue;
 
-		RenderPool(PoolIterator->second, *Emitter, CameraComponent.GetViewMatrix());
+		RenderPool(PoolIterator->second, *Emitter, CameraComponent.GetViewMatrix(), SceneDepthTexture != nullptr);
 	}
 	FE_GL_ERROR(glBindVertexArray(0));
+
+	if (SceneDepthTexture != nullptr)
+		SceneDepthTexture->UnBind();
 
 	ParticleShader->Stop();
 }
 
-void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& ViewMatrix)
+void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& ViewMatrix, const bool bSceneDepthIsAvailable)
 {
 	// Translucent and PremultipliedAlpha look right only when far particles are drawn first, other modes look the same in any order.
 	const bool bFarParticlesAreDrawnFirst = Emitter.BlendMode == FEBlendMode::Translucent || Emitter.BlendMode == FEBlendMode::PremultipliedAlpha;
@@ -311,6 +318,7 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	FETexture* Texture = RESOURCE_MANAGER.GetTexture(Emitter.TextureID);
 	ParticleShader->UpdateUniformData("HasTexture", Texture != nullptr ? 1 : 0);
 	ParticleShader->UpdateUniformData("BlendMode", static_cast<int>(Emitter.BlendMode));
+	ParticleShader->UpdateUniformData("FadeDistanceToSceneGeometry", bSceneDepthIsAvailable ? Emitter.FadeDistanceToSceneGeometry : 0.0f);
 	ParticleShader->LoadUniformsDataToGPU();
 	if (Texture != nullptr)
 		Texture->Bind(0);

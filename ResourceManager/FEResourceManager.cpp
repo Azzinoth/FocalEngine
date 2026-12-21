@@ -6863,6 +6863,7 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["SizeOverLifetime"] = Emitter->SizeOverLifetime.ToJson();
 		EmitterData["TextureID"] = UNIQUE_ID.ToString(Emitter->TextureID);
 		EmitterData["BlendMode"] = static_cast<int>(Emitter->BlendMode);
+		EmitterData["FadeDistanceToSceneGeometry"] = Emitter->FadeDistanceToSceneGeometry;
 
 		EmittersData.append(EmitterData);
 	}
@@ -6943,6 +6944,9 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("BlendMode"))
 			NewEmitter.BlendMode = static_cast<FEBlendMode>(EmitterData["BlendMode"].asInt());
+
+		if (EmitterData.isMember("FadeDistanceToSceneGeometry"))
+			NewEmitter.FadeDistanceToSceneGeometry = EmitterData["FadeDistanceToSceneGeometry"].asFloat();
 
 		NewParticleEffect->AddEmitter(NewEmitter);
 	}

@@ -37,6 +37,8 @@ namespace FocalEngine
 		FECurve SizeOverLifetime = FECurve(1.0f);
 		FEUUID TextureID;
 		FEBlendMode BlendMode = FEBlendMode::Additive;
+		// Particles fade out over this distance in front of scene geometry, 0 turns the fade off.
+		float FadeDistanceToSceneGeometry = 0.0f;
 	};
 
 	class FEParticleEffect : public FEObject

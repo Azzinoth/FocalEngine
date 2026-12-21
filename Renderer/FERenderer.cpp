@@ -685,7 +685,7 @@ void FERenderer::SimplifiedRender(FEScene* CurrentScene, FEEntity* MainCameraEnt
 		ComputeShaderPointClouds.push_back(Entity);
 	}
 
-	RenderParticles(CurrentScene, MainCameraEntity);
+	RenderParticles(CurrentScene, MainCameraEntity, CurrentCameraRenderingData);
 
 	CurrentCameraRenderingData->SceneToTextureFB->UnBind();
 
@@ -1404,7 +1404,7 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 	}
 
 	RenderLines(CurrentScene, MainCameraEntity, CurrentCameraRenderingData);
-	RenderParticles(CurrentScene, MainCameraEntity);
+	RenderParticles(CurrentScene, MainCameraEntity, CurrentCameraRenderingData);
 	// ********* RENDER SCENE END *********
 	CurrentCameraRenderingData->SceneToTextureFB->UnBind();
 
@@ -1730,7 +1730,7 @@ void FERenderer::RenderDebugLines(FEScene* CurrentScene, FEEntity* MainCameraEnt
 	LINE_SYSTEM.InstancedLineShader->Stop();
 }
 
-void FERenderer::RenderParticles(FEScene* CurrentScene, FEEntity* MainCameraEntity)
+void FERenderer::RenderParticles(FEScene* CurrentScene, FEEntity* MainCameraEntity, FECameraRenderingData* CurrentCameraRenderingData)
 {
 	// Blend function is chosen for each emitter. Particles are hidden by geometry in front of them, but do not write depth.
 	FE_GL_ERROR(glEnable(GL_BLEND));
@@ -1753,8 +1753,11 @@ void FERenderer::RenderParticles(FEScene* CurrentScene, FEEntity* MainCameraEnti
 	// Entities are drawn from far to near with any blend mode, because a result of two different modes depends on their order.
 	// Entities with the same depth are ordered by their address, so they do not swap from frame to frame.
 	std::sort(EntitiesWithViewDepth.begin(), EntitiesWithViewDepth.end());
+	// Depth of the G-buffer is not attached to the framebuffer that particles are drawn to, so it can be read while they are drawn.
+	// Forward_Simplified pipeline has no G-buffer, particles do not fade in front of scene geometry there.
+	FETexture* SceneDepthTexture = CurrentCameraRenderingData->GBuffer == nullptr ? nullptr : CurrentCameraRenderingData->GBuffer->GFrameBuffer->GetDepthAttachment();
 	for (const std::pair<float, FEEntity*>& EntityWithViewDepth : EntitiesWithViewDepth)
-		PARTICLE_SYSTEM.Render(EntityWithViewDepth.second, MainCameraEntity);
+		PARTICLE_SYSTEM.Render(EntityWithViewDepth.second, MainCameraEntity, SceneDepthTexture);
 
 	FE_GL_ERROR(glDepthMask(GL_TRUE));
 	FE_GL_ERROR(glDisable(GL_BLEND));

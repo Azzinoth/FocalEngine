@@ -3,17 +3,35 @@ in vec2 UV;
 in vec4 ParticleColor;
 
 @Texture@ ParticleTexture;
+@Texture@ SceneDepthTexture;
 uniform int HasTexture;
 uniform int BlendMode;
 uniform float FEGamma;
+uniform float FadeDistanceToSceneGeometry;
+uniform float FENearPlane;
+uniform float FEFarPlane;
 
 const int PremultipliedAlphaBlendMode = 4;
 const int MultiplyBlendMode = 5;
 
 out vec4 OutColor;
 
+float GetDistanceFromCamera(float Depth)
+{
+	float NormalizedDeviceDepth = 2.0 * Depth - 1.0;
+	return 2.0 * FENearPlane * FEFarPlane / (FEFarPlane + FENearPlane - NormalizedDeviceDepth * (FEFarPlane - FENearPlane));
+}
+
 void main(void)
 {
+	vec4 Color = ParticleColor;
+	if (FadeDistanceToSceneGeometry > 0.0)
+	{
+		// Scene depth has the size of the target of particles, so it is read at the pixel that is drawn.
+		float DistanceToSceneGeometry = GetDistanceFromCamera(texelFetch(SceneDepthTexture, ivec2(gl_FragCoord.xy), 0).r) - GetDistanceFromCamera(gl_FragCoord.z);
+		Color.a *= clamp(DistanceToSceneGeometry / FadeDistanceToSceneGeometry, 0.0, 1.0);
+	}
+
 	// Without a texture, particle is a soft round dot.
 	vec4 TextureColor = vec4(1.0, 1.0, 1.0, clamp(1.0 - length(CornerInQuad), 0.0, 1.0));
 	if (HasTexture != 0)
@@ -23,11 +41,11 @@ void main(void)
 		TextureColor.rgb = pow(TextureColor.rgb, vec3(FEGamma));
 	}
 
-	OutColor = TextureColor * ParticleColor;
+	OutColor = TextureColor * Color;
 	if (BlendMode == PremultipliedAlphaBlendMode)
 	{
 		// Colors of a texture are expected to be multiplied by its alpha already.
-		OutColor.rgb *= HasTexture != 0 ? ParticleColor.a : OutColor.a;
+		OutColor.rgb *= HasTexture != 0 ? Color.a : OutColor.a;
 	}
 	else if (BlendMode == MultiplyBlendMode)
 	{

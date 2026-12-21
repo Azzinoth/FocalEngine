@@ -35,8 +35,9 @@ namespace FocalEngine
 		std::vector<FEParticleDrawOrderKey> DrawOrderKeys;
 
 		void InitializeRenderingBuffers();
-		void Render(FEEntity* Entity, FEEntity* Camera);
-		void RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& ViewMatrix);
+		// Without SceneDepthTexture particles do not fade in front of scene geometry.
+		void Render(FEEntity* Entity, FEEntity* Camera, FETexture* SceneDepthTexture);
+		void RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& ViewMatrix, bool bSceneDepthIsAvailable);
 
 		bool bDebugDrawEnabled = false;
 		void DebugDrawPool(const FEParticlePool& Pool);

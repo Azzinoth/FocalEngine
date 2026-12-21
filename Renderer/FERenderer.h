@@ -249,7 +249,7 @@ namespace FocalEngine
 		void RenderLines(FEScene* CurrentScene, FEEntity* MainCameraEntity, FECameraRenderingData* CurrentCameraRenderingData);
 		void RenderDebugLines(FEScene* CurrentScene, FEEntity* MainCameraEntity, FECameraRenderingData* CurrentCameraRenderingData);
 
-		void RenderParticles(FEScene* CurrentScene, FEEntity* MainCameraEntity);
+		void RenderParticles(FEScene* CurrentScene, FEEntity* MainCameraEntity, FECameraRenderingData* CurrentCameraRenderingData);
 
 		glm::dvec3 MouseRay = glm::dvec3(0.0);
 
