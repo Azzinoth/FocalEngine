@@ -18,7 +18,7 @@ namespace FocalEngine
 
 		void Update(double DeltaTime);
 		void IndividualUpdate(FEEntity* Entity, float DeltaTime);
-		void UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix, float DeltaTime);
+		void UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix, float DeltaTime, double PlaybackTimeBeforeUpdate);
 
 		FEShader* ParticleShader = nullptr;
 		GLuint ParticleVAO = 0;

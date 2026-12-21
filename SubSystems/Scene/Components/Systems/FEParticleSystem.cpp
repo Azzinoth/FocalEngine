@@ -168,20 +168,21 @@ void FEParticleSystem::IndividualUpdate(FEEntity* Entity, const float DeltaTime)
 	}
 
 	const glm::mat4 EmitterWorldMatrix = Entity->GetComponent<FETransformComponent>().GetWorldMatrix();
+	const double PlaybackTimeBeforeUpdate = ParticleComponent.PlaybackTime;
 	ParticleComponent.PlaybackTime += DeltaTime;
 
 	for (size_t i = 0; i < ParticleEffect->GetEmitterCount(); i++)
 	{
 		FEParticleEmitter* Emitter = ParticleEffect->GetEmitter(i);
 		FEParticlePool& Pool = ParticleComponent.EmitterPools[Emitter->ID];
-		UpdatePool(Pool, *Emitter, EmitterWorldMatrix, DeltaTime);
+		UpdatePool(Pool, *Emitter, EmitterWorldMatrix, DeltaTime, PlaybackTimeBeforeUpdate);
 
 		if (bDebugDrawEnabled)
 			DebugDrawPool(Pool);
 	}
 }
 
-void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix, const float DeltaTime)
+void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix, const float DeltaTime, const double PlaybackTimeBeforeUpdate)
 {
 	if (Pool.GetCapacity() != Emitter.MaxParticleCount)
 		Pool.SetCapacity(Emitter.MaxParticleCount);
@@ -201,7 +202,14 @@ void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter&
 		i++;
 	}
 
-	Pool.SpawnAccumulator += Emitter.SpawnRate * DeltaTime;
+	// Emitter emits after its start delay, and only for its duration if it is not looping.
+	// Only the part of the update that is inside this time counts, so the number of particles does not depend on the frame rate.
+	const double EmissionStartTime = std::max(PlaybackTimeBeforeUpdate - Emitter.StartDelay, 0.0);
+	double EmissionEndTime = PlaybackTimeBeforeUpdate + DeltaTime - Emitter.StartDelay;
+	if (!Emitter.bLooping)
+		EmissionEndTime = std::min(EmissionEndTime, static_cast<double>(Emitter.Duration));
+
+	Pool.SpawnAccumulator += Emitter.SpawnRate * static_cast<float>(std::max(EmissionEndTime - EmissionStartTime, 0.0));
 	while (Pool.SpawnAccumulator >= 1.0f)
 	{
 		const uint32_t Seed = Pool.NextSeed++;

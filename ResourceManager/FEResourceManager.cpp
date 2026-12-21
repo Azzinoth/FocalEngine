@@ -6837,6 +6837,9 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 
 		EmitterData["MaxParticleCount"] = Emitter->MaxParticleCount;
 		EmitterData["SpawnRate"] = Emitter->SpawnRate;
+		EmitterData["StartDelay"] = Emitter->StartDelay;
+		EmitterData["Duration"] = Emitter->Duration;
+		EmitterData["Looping"] = Emitter->bLooping;
 		EmitterData["EmissionShape"] = static_cast<int>(Emitter->EmissionShape);
 		EmitterData["ShapeRadius"] = Emitter->ShapeRadius;
 		EmitterData["ShapeBoxSize"]["X"] = Emitter->ShapeBoxSize.x;
@@ -6893,6 +6896,15 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("SpawnRate"))
 			NewEmitter.SpawnRate = EmitterData["SpawnRate"].asFloat();
+
+		if (EmitterData.isMember("StartDelay"))
+			NewEmitter.StartDelay = EmitterData["StartDelay"].asFloat();
+
+		if (EmitterData.isMember("Duration"))
+			NewEmitter.Duration = EmitterData["Duration"].asFloat();
+
+		if (EmitterData.isMember("Looping"))
+			NewEmitter.bLooping = EmitterData["Looping"].asBool();
 
 		if (EmitterData.isMember("EmissionShape"))
 			NewEmitter.EmissionShape = static_cast<FEParticleEmissionShape>(EmitterData["EmissionShape"].asInt());

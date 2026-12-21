@@ -20,6 +20,11 @@ namespace FocalEngine
 
 		size_t MaxParticleCount = 1000;
 		float SpawnRate = 20.0f;
+		// Emitter starts to emit this many seconds after the start of the effect.
+		float StartDelay = 0.0f;
+		// Emitter that is not looping stops to emit after Duration seconds, its particles live on.
+		float Duration = 5.0f;
+		bool bLooping = true;
 		FEParticleEmissionShape EmissionShape = FEParticleEmissionShape::Point;
 		float ShapeRadius = 0.5f;
 		glm::vec3 ShapeBoxSize = glm::vec3(1.0f);
