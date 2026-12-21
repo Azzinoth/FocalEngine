@@ -52,7 +52,7 @@ static NumberType ToNumber(std::string_view Text)
 	return Result;
 }
 
-void FEObjLoader::ReadLine(const char* LineBegin, const char* LineEnd, FERawOBJData* Data)
+void FEObjLoader::ReadLine(const char* LineBegin, const char* LineEnd, FERawOBJData* Data, TextReadingState& State)
 {
 	const char* Position = LineBegin;
 	std::string CurrentLine(GetNextToken(Position, LineEnd));
@@ -92,7 +92,7 @@ void FEObjLoader::ReadLine(const char* LineBegin, const char* LineEnd, FERawOBJD
 					break;
 
 				NewVec[i] = ToNumber<float>(ColorToken);
-				bHaveColors = true;
+				State.bHaveColors = true;
 			}
 
 			Data->RawVertexColors.push_back(NewVec);
@@ -101,7 +101,7 @@ void FEObjLoader::ReadLine(const char* LineBegin, const char* LineEnd, FERawOBJD
 	// if this line contains vertex texture coordinates
 	else if (CurrentLine[0] == 'v' && CurrentLine.size() == 2 && CurrentLine[1] == 't')
 	{
-		bHaveTextureCoord = true;
+		State.bHaveTextureCoord = true;
 
 		glm::vec2 NewVec;
 		for (int i = 0; i <= 1; i++)
@@ -112,7 +112,7 @@ void FEObjLoader::ReadLine(const char* LineBegin, const char* LineEnd, FERawOBJD
 	// if this line contains vertex texture coordinates
 	else if (CurrentLine[0] == 'v' && CurrentLine.size() == 2 && CurrentLine[1] == 'n')
 	{
-		bHaveNormalCoord = true;
+		State.bHaveNormalCoord = true;
 
 		glm::vec3 NewVector;
 		for (int i = 0; i <= 2; i++)
@@ -147,14 +147,14 @@ void FEObjLoader::ReadLine(const char* LineBegin, const char* LineEnd, FERawOBJD
 				else
 				{
 					// Texture coordinates are optional.
-					if (bHaveTextureCoord && Iterations == 1)
+					if (State.bHaveTextureCoord && Iterations == 1)
 					{
 						// It is not proper fix!
 						Data->RawIndices.push_back(1);
 					}
 					else
 					{
-						MissingTextureCoordinateCount++;
+						State.MissingTextureCoordinateCount++;
 					}
 				}
 
@@ -207,7 +207,130 @@ void FEObjLoader::ReadLine(const char* LineBegin, const char* LineEnd, FERawOBJD
 	{
 		const std::string_view FileNameToken = GetNextToken(Position, LineEnd);
 		if (!FileNameToken.empty())
-			MaterialFileName = FileNameToken;
+			State.MaterialFileName = FileNameToken;
+	}
+}
+
+void FEObjLoader::ReadLines(const char* TextBegin, const char* TextEnd, FERawOBJData* Data, TextReadingState& State)
+{
+	const char* LineBegin = TextBegin;
+	while (LineBegin < TextEnd)
+	{
+		const char* LineEnd = static_cast<const char*>(std::memchr(LineBegin, '\n', static_cast<size_t>(TextEnd - LineBegin)));
+		if (LineEnd == nullptr)
+			LineEnd = TextEnd;
+
+		ReadLine(LineBegin, LineEnd, Data, State);
+		LineBegin = LineEnd + 1;
+	}
+}
+
+void FEObjLoader::ReadLinesInSeveralThreads(const char* TextBegin, const char* TextEnd, FERawOBJData* Data, TextReadingState& State)
+{
+	const size_t TextSize = static_cast<size_t>(TextEnd - TextBegin);
+	const size_t MinimalPartSize = 1024 * 1024;
+	const size_t MaximalPartCount = THREAD_POOL.GetLogicalCoreCount();
+	const size_t PartCount = std::max<size_t>(1, std::min(MaximalPartCount, TextSize / MinimalPartSize));
+	if (PartCount == 1)
+	{
+		ReadLines(TextBegin, TextEnd, Data, State);
+		return;
+	}
+
+	struct TextPart
+	{
+		const char* Begin = nullptr;
+		const char* End = nullptr;
+		bool bHadTextureCoordAtStart = false;
+		FERawOBJData Data;
+		TextReadingState State;
+	};
+
+	std::vector<TextPart> Parts(PartCount);
+	const char* PartBegin = TextBegin;
+	for (size_t i = 0; i < PartCount; i++)
+	{
+		const char* PartEnd = TextEnd;
+		if (i + 1 < PartCount)
+		{
+			PartEnd = std::max(PartBegin, TextBegin + TextSize * (i + 1) / PartCount);
+			const char* LineEnd = static_cast<const char*>(std::memchr(PartEnd, '\n', static_cast<size_t>(TextEnd - PartEnd)));
+			PartEnd = LineEnd == nullptr ? TextEnd : LineEnd + 1;
+		}
+
+		Parts[i].Begin = PartBegin;
+		Parts[i].End = PartEnd;
+		PartBegin = PartEnd;
+	}
+
+	std::vector<FEUUID> ThreadIDs;
+	for (size_t i = 0; i < PartCount; i++)
+	{
+		Parts[i].bHadTextureCoordAtStart = State.bHaveTextureCoord;
+		Parts[i].State.bHaveTextureCoord = State.bHaveTextureCoord;
+		// First material record of a part collects faces that are before the first material declaration of the part.
+		Parts[i].Data.MaterialRecords.push_back(MaterialRecord());
+
+		ThreadIDs.push_back(THREAD_POOL.CreateLightThread());
+		THREAD_POOL.ExecuteLightThread(ThreadIDs.back(), [this, &Parts, i]() {
+			ReadLines(Parts[i].Begin, Parts[i].End, &Parts[i].Data, Parts[i].State);
+		});
+	}
+
+	for (size_t i = 0; i < ThreadIDs.size(); i++)
+	{
+		THREAD_POOL.WaitForLightThread(ThreadIDs[i]);
+		THREAD_POOL.RemoveLightThread(ThreadIDs[i]);
+	}
+
+	for (size_t i = 0; i < PartCount; i++)
+	{
+		TextPart& Part = Parts[i];
+		// Face without texture coordinate index is read differently after the first texture coordinate, part that did not know about texture coordinates of previous parts is read again.
+		if (State.bHaveTextureCoord && !Part.bHadTextureCoordAtStart && Part.State.MissingTextureCoordinateCount > 0)
+		{
+			Part.Data = FERawOBJData();
+			Part.Data.MaterialRecords.push_back(MaterialRecord());
+			Part.State = TextReadingState();
+			Part.State.bHaveTextureCoord = true;
+			ReadLines(Part.Begin, Part.End, &Part.Data, Part.State);
+		}
+
+		Data->RawVertexCoordinates.insert(Data->RawVertexCoordinates.end(), Part.Data.RawVertexCoordinates.begin(), Part.Data.RawVertexCoordinates.end());
+		Data->RawVertexCoordinatesDoublePrecision.insert(Data->RawVertexCoordinatesDoublePrecision.end(), Part.Data.RawVertexCoordinatesDoublePrecision.begin(), Part.Data.RawVertexCoordinatesDoublePrecision.end());
+		Data->RawVertexColors.insert(Data->RawVertexColors.end(), Part.Data.RawVertexColors.begin(), Part.Data.RawVertexColors.end());
+		Data->RawTextureCoordinates.insert(Data->RawTextureCoordinates.end(), Part.Data.RawTextureCoordinates.begin(), Part.Data.RawTextureCoordinates.end());
+		Data->RawNormalCoordinates.insert(Data->RawNormalCoordinates.end(), Part.Data.RawNormalCoordinates.begin(), Part.Data.RawNormalCoordinates.end());
+		Data->RawIndices.insert(Data->RawIndices.end(), Part.Data.RawIndices.begin(), Part.Data.RawIndices.end());
+
+		// Faces before the first material declaration of the part belong to the last material of previous parts.
+		if (!Data->MaterialRecords.empty())
+		{
+			MaterialRecord& LastMaterial = Data->MaterialRecords.back();
+			const MaterialRecord& FacesBeforeFirstMaterialOfPart = Part.Data.MaterialRecords[0];
+			LastMaterial.MinVertexIndex = std::min(LastMaterial.MinVertexIndex, FacesBeforeFirstMaterialOfPart.MinVertexIndex);
+			LastMaterial.MaxVertexIndex = std::max(LastMaterial.MaxVertexIndex, FacesBeforeFirstMaterialOfPart.MaxVertexIndex);
+			LastMaterial.MinTextureIndex = std::min(LastMaterial.MinTextureIndex, FacesBeforeFirstMaterialOfPart.MinTextureIndex);
+			LastMaterial.MaxTextureIndex = std::max(LastMaterial.MaxTextureIndex, FacesBeforeFirstMaterialOfPart.MaxTextureIndex);
+			LastMaterial.MinNormalIndex = std::min(LastMaterial.MinNormalIndex, FacesBeforeFirstMaterialOfPart.MinNormalIndex);
+			LastMaterial.MaxNormalIndex = std::max(LastMaterial.MaxNormalIndex, FacesBeforeFirstMaterialOfPart.MaxNormalIndex);
+			LastMaterial.FaceCount += FacesBeforeFirstMaterialOfPart.FaceCount;
+		}
+
+		for (size_t j = 1; j < Part.Data.MaterialRecords.size(); j++)
+		{
+			Data->MaterialRecords.push_back(Part.Data.MaterialRecords[j]);
+			Data->MaterialRecords.back().FacesSeenBefore = 0;
+			if (Data->MaterialRecords.size() > 1)
+				Data->MaterialRecords.back().FacesSeenBefore = Data->MaterialRecords[Data->MaterialRecords.size() - 2].FacesSeenBefore + Data->MaterialRecords[Data->MaterialRecords.size() - 2].FaceCount;
+		}
+
+		State.bHaveColors = State.bHaveColors || Part.State.bHaveColors;
+		State.bHaveTextureCoord = State.bHaveTextureCoord || Part.State.bHaveTextureCoord;
+		State.bHaveNormalCoord = State.bHaveNormalCoord || Part.State.bHaveNormalCoord;
+		State.MissingTextureCoordinateCount += Part.State.MissingTextureCoordinateCount;
+		if (!Part.State.MaterialFileName.empty())
+			State.MaterialFileName = Part.State.MaterialFileName;
 	}
 }
 
@@ -238,35 +361,65 @@ void FEObjLoader::ReadFile(const char* FileName)
 		return;
 	}
 
-	// File is read in blocks, text of whole file is never in memory. Unfinished line at the end of a block is carried to the next one.
+	// File is read in blocks, text of whole file is never in memory. Next block is read from the file while lines of the current one are processed.
+	// Unfinished line at the end of a block is carried to the next one.
 	std::ifstream File(FileName, std::ios::binary);
 	const size_t BlockSize = 64 * 1024 * 1024;
+	TextReadingState State;
 	std::string Block;
+	std::string NextBlock;
+	Block.resize(BlockSize);
+	File.read(Block.data(), static_cast<std::streamsize>(BlockSize));
+	size_t BlockEnd = static_cast<size_t>(File.gcount());
 	size_t UnfinishedLineSize = 0;
-	while (File)
+	while (true)
 	{
-		Block.resize(UnfinishedLineSize + BlockSize);
-		File.read(Block.data() + UnfinishedLineSize, static_cast<std::streamsize>(BlockSize));
-		const size_t BlockEnd = UnfinishedLineSize + static_cast<size_t>(File.gcount());
-
-		size_t LineStart = 0;
-		for (size_t i = UnfinishedLineSize; i < BlockEnd; i++)
+		const bool bFileHasMoreText = static_cast<bool>(File);
+		// Last line of the file could be without newline.
+		size_t CompleteLinesEnd = BlockEnd;
+		if (bFileHasMoreText)
 		{
-			if (Block[i] == '\n')
-			{
-				ReadLine(Block.data() + LineStart, Block.data() + i, LoadedObjects.back());
-				LineStart = i + 1;
-			}
+			while (CompleteLinesEnd > UnfinishedLineSize && Block[CompleteLinesEnd - 1] != '\n')
+				CompleteLinesEnd--;
+
+			if (CompleteLinesEnd == UnfinishedLineSize)
+				CompleteLinesEnd = 0;
 		}
 
-		UnfinishedLineSize = BlockEnd - LineStart;
-		std::memmove(Block.data(), Block.data() + LineStart, UnfinishedLineSize);
+		UnfinishedLineSize = BlockEnd - CompleteLinesEnd;
+
+		size_t NextBlockEnd = 0;
+		FEUUID FileReadingThreadID;
+		if (bFileHasMoreText)
+		{
+			NextBlock.resize(UnfinishedLineSize + BlockSize);
+			std::memcpy(NextBlock.data(), Block.data() + CompleteLinesEnd, UnfinishedLineSize);
+			FileReadingThreadID = THREAD_POOL.CreateLightThread();
+			THREAD_POOL.ExecuteLightThread(FileReadingThreadID, [&]() {
+				File.read(NextBlock.data() + UnfinishedLineSize, static_cast<std::streamsize>(BlockSize));
+				NextBlockEnd = UnfinishedLineSize + static_cast<size_t>(File.gcount());
+			});
+		}
+
+		ReadLinesInSeveralThreads(Block.data(), Block.data() + CompleteLinesEnd, LoadedObjects.back(), State);
+
+		if (!bFileHasMoreText)
+			break;
+
+		THREAD_POOL.WaitForLightThread(FileReadingThreadID);
+		THREAD_POOL.RemoveLightThread(FileReadingThreadID);
+		std::swap(Block, NextBlock);
+		BlockEnd = NextBlockEnd;
 	}
 
-	if (UnfinishedLineSize > 0)
-		ReadLine(Block.data(), Block.data() + UnfinishedLineSize, LoadedObjects.back());
+	bHaveColors = State.bHaveColors;
+	bHaveTextureCoord = State.bHaveTextureCoord;
+	bHaveNormalCoord = State.bHaveNormalCoord;
+	MissingTextureCoordinateCount = State.MissingTextureCoordinateCount;
+	MaterialFileName = State.MaterialFileName;
 
 	Block = std::string();
+	NextBlock = std::string();
 	if (MissingTextureCoordinateCount > 0)
 		LOG.Add("Texture coordinates were absent in " + std::to_string(MissingTextureCoordinateCount) + " face vertex descriptions in file " + CurrentFilePath + " in function FEObjLoader::ReadFile.", "FE_LOG_LOADING", FE_LOG_WARNING);
 

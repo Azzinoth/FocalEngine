@@ -114,7 +114,18 @@ namespace FocalEngine
 		void ReadMaterialLine(std::stringstream& LineStream);
 		bool CheckCurrentMaterialObject();
 
-		void ReadLine(const char* LineBegin, const char* LineEnd, FERawOBJData* Data);
+		struct TextReadingState
+		{
+			bool bHaveColors = false;
+			bool bHaveTextureCoord = false;
+			bool bHaveNormalCoord = false;
+			int MissingTextureCoordinateCount = 0;
+			std::string MaterialFileName = "";
+		};
+
+		void ReadLine(const char* LineBegin, const char* LineEnd, FERawOBJData* Data, TextReadingState& State);
+		void ReadLines(const char* TextBegin, const char* TextEnd, FERawOBJData* Data, TextReadingState& State);
+		void ReadLinesInSeveralThreads(const char* TextBegin, const char* TextEnd, FERawOBJData* Data, TextReadingState& State);
 		void ProcessRawData(FERawOBJData* Data);
 
 		void CalculateNormals(FERawOBJData* Data);
