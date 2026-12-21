@@ -182,6 +182,37 @@ void FEParticleSystem::IndividualUpdate(FEEntity* Entity, const float DeltaTime)
 	}
 }
 
+static void SpawnParticle(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix)
+{
+	const uint32_t Seed = Pool.NextSeed++;
+	const glm::vec3 OffsetInShape = GetRandomOffsetInShape(Emitter, Seed);
+	const float Lifetime = FERandom::GetRandomNumberInRange(Seed, RandomValueOfLifetime, Emitter.MinParticleLifetime, Emitter.MaxParticleLifetime);
+	const float Speed = FERandom::GetRandomNumberInRange(Seed, RandomValueOfSpeed, Emitter.MinStartSpeed, Emitter.MaxStartSpeed);
+
+	const bool bOffsetIsDirection = Emitter.bVelocityAwayFromShapeCenter && glm::length(OffsetInShape) > 0.0f;
+	const glm::vec3 Direction = GetDirectionInCone(bOffsetIsDirection ? OffsetInShape : Emitter.StartDirection, Emitter.SpreadAngle,
+												   FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfAngleFromAxis),
+												   FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfAngleAroundAxis));
+
+	// Shape and direction follow position, rotation and scale of the entity, speed does not depend on its scale.
+	const glm::vec3 SpawnPosition = glm::vec3(EmitterWorldMatrix * glm::vec4(OffsetInShape, 1.0f));
+	const glm::vec3 WorldDirection = GetDirectionOrUp(glm::mat3(EmitterWorldMatrix) * Direction);
+
+	Pool.AddParticle(SpawnPosition, WorldDirection * Speed, Lifetime, Seed);
+}
+
+// How many times the burst happens from StartTime to EndTime of the emitter, a burst at StartTime counts and a burst at EndTime does not.
+static size_t GetCountOfBurstRepeats(const FEParticleBurst& Burst, const FEParticleEmitter& Emitter, const double StartTime, const double EndTime)
+{
+	if (Burst.Time < 0.0f || Burst.Time >= Emitter.Duration)
+		return 0;
+
+	// Burst happens at Burst.Time in each cycle. An emitter that is not looping has no time after its first cycle.
+	const double FirstCycle = std::max(std::ceil((StartTime - Burst.Time) / Emitter.Duration), 0.0);
+	const double CycleAfterLast = std::ceil((EndTime - Burst.Time) / Emitter.Duration);
+	return static_cast<size_t>(std::max(CycleAfterLast - FirstCycle, 0.0));
+}
+
 void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix, const float DeltaTime, const double PlaybackTimeBeforeUpdate)
 {
 	if (Pool.GetCapacity() != Emitter.MaxParticleCount)
@@ -209,24 +240,26 @@ void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter&
 	if (!Emitter.bLooping)
 		EmissionEndTime = std::min(EmissionEndTime, static_cast<double>(Emitter.Duration));
 
-	Pool.SpawnAccumulator += Emitter.SpawnRate * static_cast<float>(std::max(EmissionEndTime - EmissionStartTime, 0.0));
+	if (EmissionEndTime <= EmissionStartTime)
+		return;
+
+	// Bursts take places in the pool before the rate does.
+	for (const FEParticleBurst& Burst : Emitter.Bursts)
+	{
+		size_t ParticlesToSpawn = GetCountOfBurstRepeats(Burst, Emitter, EmissionStartTime, EmissionEndTime) * Burst.Count;
+		while (ParticlesToSpawn > 0 && Pool.AliveCount < Pool.GetCapacity())
+		{
+			SpawnParticle(Pool, Emitter, EmitterWorldMatrix);
+			ParticlesToSpawn--;
+		}
+	}
+
+	Pool.SpawnAccumulator += Emitter.SpawnRate * static_cast<float>(EmissionEndTime - EmissionStartTime);
 	while (Pool.SpawnAccumulator >= 1.0f)
 	{
-		const uint32_t Seed = Pool.NextSeed++;
-		const glm::vec3 OffsetInShape = GetRandomOffsetInShape(Emitter, Seed);
-		const float Lifetime = FERandom::GetRandomNumberInRange(Seed, RandomValueOfLifetime, Emitter.MinParticleLifetime, Emitter.MaxParticleLifetime);
-		const float Speed = FERandom::GetRandomNumberInRange(Seed, RandomValueOfSpeed, Emitter.MinStartSpeed, Emitter.MaxStartSpeed);
+		if (Pool.AliveCount < Pool.GetCapacity())
+			SpawnParticle(Pool, Emitter, EmitterWorldMatrix);
 
-		const bool bOffsetIsDirection = Emitter.bVelocityAwayFromShapeCenter && glm::length(OffsetInShape) > 0.0f;
-		const glm::vec3 Direction = GetDirectionInCone(bOffsetIsDirection ? OffsetInShape : Emitter.StartDirection, Emitter.SpreadAngle,
-													   FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfAngleFromAxis),
-													   FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfAngleAroundAxis));
-
-		// Shape and direction follow position, rotation and scale of the entity, speed does not depend on its scale.
-		const glm::vec3 SpawnPosition = glm::vec3(EmitterWorldMatrix * glm::vec4(OffsetInShape, 1.0f));
-		const glm::vec3 WorldDirection = GetDirectionOrUp(glm::mat3(EmitterWorldMatrix) * Direction);
-
-		Pool.AddParticle(SpawnPosition, WorldDirection * Speed, Lifetime, Seed);
 		Pool.SpawnAccumulator -= 1.0f;
 	}
 }

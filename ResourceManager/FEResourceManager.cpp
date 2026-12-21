@@ -6840,6 +6840,15 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["StartDelay"] = Emitter->StartDelay;
 		EmitterData["Duration"] = Emitter->Duration;
 		EmitterData["Looping"] = Emitter->bLooping;
+		Json::Value BurstsData = Json::arrayValue;
+		for (const FEParticleBurst& Burst : Emitter->Bursts)
+		{
+			Json::Value BurstData;
+			BurstData["Time"] = Burst.Time;
+			BurstData["Count"] = Burst.Count;
+			BurstsData.append(BurstData);
+		}
+		EmitterData["Bursts"] = BurstsData;
 		EmitterData["EmissionShape"] = static_cast<int>(Emitter->EmissionShape);
 		EmitterData["ShapeRadius"] = Emitter->ShapeRadius;
 		EmitterData["ShapeBoxSize"]["X"] = Emitter->ShapeBoxSize.x;
@@ -6905,6 +6914,17 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("Looping"))
 			NewEmitter.bLooping = EmitterData["Looping"].asBool();
+
+		if (EmitterData.isMember("Bursts"))
+		{
+			for (const Json::Value& BurstData : EmitterData["Bursts"])
+			{
+				FEParticleBurst NewBurst;
+				NewBurst.Time = BurstData["Time"].asFloat();
+				NewBurst.Count = static_cast<size_t>(BurstData["Count"].asUInt64());
+				NewEmitter.Bursts.push_back(NewBurst);
+			}
+		}
 
 		if (EmitterData.isMember("EmissionShape"))
 			NewEmitter.EmissionShape = static_cast<FEParticleEmissionShape>(EmitterData["EmissionShape"].asInt());

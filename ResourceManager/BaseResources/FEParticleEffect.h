@@ -13,6 +13,13 @@ namespace FocalEngine
 		Disc
 	};
 
+	struct FEParticleBurst
+	{
+		// Seconds from the start of a cycle of the emitter, a burst with a time that is not less than Duration of the emitter never happens.
+		float Time = 0.0f;
+		size_t Count = 10;
+	};
+
 	struct FEParticleEmitter
 	{
 		FEUUID ID;
@@ -25,6 +32,8 @@ namespace FocalEngine
 		// Emitter that is not looping stops to emit after Duration seconds, its particles live on.
 		float Duration = 5.0f;
 		bool bLooping = true;
+		// Bursts emit their particles at once, a looping emitter repeats them in each cycle of its duration.
+		std::vector<FEParticleBurst> Bursts;
 		FEParticleEmissionShape EmissionShape = FEParticleEmissionShape::Point;
 		float ShapeRadius = 0.5f;
 		glm::vec3 ShapeBoxSize = glm::vec3(1.0f);
