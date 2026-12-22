@@ -75,6 +75,7 @@ namespace FocalEngine
 		FEBlendMode BlendMode = FEBlendMode::Additive;
 		// Particles fade out over this distance in front of scene geometry, 0 turns the fade off.
 		float FadeDistanceToSceneGeometry = 0.0f;
+		float StretchBySpeed = 0.0f;
 
 		int GetFlipbookFrameCount() const;
 	};

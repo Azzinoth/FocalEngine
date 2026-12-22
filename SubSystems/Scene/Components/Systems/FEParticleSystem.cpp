@@ -54,14 +54,17 @@ void FEParticleSystem::InitializeRenderingBuffers()
 	FE_GL_ERROR(glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, Color))));
 	FE_GL_ERROR(glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, Rotation))));
 	FE_GL_ERROR(glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, FlipbookFrame))));
+	FE_GL_ERROR(glVertexAttribPointer(5, 3, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, Velocity))));
 	FE_GL_ERROR(glEnableVertexAttribArray(1));
 	FE_GL_ERROR(glEnableVertexAttribArray(2));
 	FE_GL_ERROR(glEnableVertexAttribArray(3));
 	FE_GL_ERROR(glEnableVertexAttribArray(4));
+	FE_GL_ERROR(glEnableVertexAttribArray(5));
 	FE_GL_ERROR(glVertexAttribDivisor(1, 1));
 	FE_GL_ERROR(glVertexAttribDivisor(2, 1));
 	FE_GL_ERROR(glVertexAttribDivisor(3, 1));
 	FE_GL_ERROR(glVertexAttribDivisor(4, 1));
+	FE_GL_ERROR(glVertexAttribDivisor(5, 1));
 
 	FE_GL_ERROR(glBindVertexArray(0));
 	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
@@ -396,6 +399,7 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 		InstanceData[i].Color = StartColor * Emitter.ColorOverLifetime.GetColor(PartOfLifetime);
 		InstanceData[i].Rotation = glm::radians(StartRotation + RotationSpeed * Pool.Ages[ParticleIndex]);
 		InstanceData[i].FlipbookFrame = GetFlipbookFrame(Emitter, Seed, Pool.Ages[ParticleIndex], PartOfLifetime);
+		InstanceData[i].Velocity = Pool.Velocities[ParticleIndex];
 	}
 
 	// New storage on every upload, so the driver does not wait for the GPU to finish the previous draw from this buffer.
@@ -409,6 +413,7 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	ParticleShader->UpdateUniformData("FlipbookColumns", Emitter.FlipbookColumns);
 	ParticleShader->UpdateUniformData("FlipbookRows", Emitter.FlipbookRows);
 	ParticleShader->UpdateUniformData("FlipbookFrameCount", Emitter.GetFlipbookFrameCount());
+	ParticleShader->UpdateUniformData("StretchBySpeed", Emitter.StretchBySpeed);
 	ParticleShader->UpdateUniformData("BlendMode", static_cast<int>(Emitter.BlendMode));
 	ParticleShader->UpdateUniformData("FadeDistanceToSceneGeometry", bSceneDepthIsAvailable ? Emitter.FadeDistanceToSceneGeometry : 0.0f);
 	ParticleShader->LoadUniformsDataToGPU();

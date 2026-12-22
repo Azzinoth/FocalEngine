@@ -9,6 +9,7 @@ namespace FocalEngine
 		glm::vec4 Color;
 		float Rotation;
 		float FlipbookFrame;
+		glm::vec3 Velocity;
 	};
 
 	class FOCAL_ENGINE_API FEParticleSystem
