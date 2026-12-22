@@ -302,7 +302,9 @@ namespace FocalEngine
 
 		static void LoadTextureFileAsyncCallBack(void* OutputData);
 
-		std::string EngineFolder = std::string(ENGINE_FOLDER) + "/";
+		static std::string FindEngineFolder();
+
+		std::string EngineFolder = FindEngineFolder();
 		std::string ResourcesFolder = EngineFolder + "/Resources/";
 
 		std::vector<std::string> TagsThatWillPreventDeletion = { ENGINE_RESOURCE_TAG };

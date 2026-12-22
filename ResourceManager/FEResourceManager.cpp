@@ -6561,6 +6561,22 @@ std::string FEResourceManager::GetEngineFolder()
 	return EngineFolder;
 }
 
+std::string FEResourceManager::FindEngineFolder()
+{
+	const std::string ConfiguredFolder = ENGINE_FOLDER;
+	if (FILE_SYSTEM.DoesDirectoryExist(ConfiguredFolder))
+		return ConfiguredFolder + "/";
+
+	// ENGINE_FOLDER is relative to working directory, but application could be started from other folder, for example by a script, then folder next to executable is used.
+#if FE_PLATFORM(WINDOWS)
+	const std::string FolderNextToExecutable = FILE_SYSTEM.GetDirectoryPath(FILE_SYSTEM.GetExecutablePath()) + "/" + ConfiguredFolder;
+	if (FILE_SYSTEM.DoesDirectoryExist(FolderNextToExecutable))
+		return FolderNextToExecutable + "/";
+#endif
+
+	return ConfiguredFolder + "/";
+}
+
 FELineCollection* FEResourceManager::RawDataToFELineCollection(std::vector<FELine> Lines, std::string Name)
 {
 	FELineCollection* NewLineCollection = new FELineCollection(Lines);
