@@ -220,6 +220,11 @@ void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter&
 	if (Pool.GetCapacity() != Emitter.MaxParticleCount)
 		Pool.SetCapacity(Emitter.MaxParticleCount);
 
+	// Drag slows a particle down during the whole update, so it is moved with its average velocity in the update.
+	const float DragInUpdate = Emitter.Drag * DeltaTime;
+	const float VelocityMultiplierAtEndOfUpdate = std::exp(-DragInUpdate);
+	const float AverageVelocityMultiplier = DragInUpdate != 0.0f ? -std::expm1(-DragInUpdate) / DragInUpdate : 1.0f;
+
 	size_t i = 0;
 	while (i < Pool.AliveCount)
 	{
@@ -231,7 +236,8 @@ void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter&
 		}
 
 		Pool.Velocities[i] += Emitter.Acceleration * DeltaTime;
-		Pool.Positions[i] += Pool.Velocities[i] * DeltaTime;
+		Pool.Positions[i] += Pool.Velocities[i] * AverageVelocityMultiplier * DeltaTime;
+		Pool.Velocities[i] *= VelocityMultiplierAtEndOfUpdate;
 		i++;
 	}
 
