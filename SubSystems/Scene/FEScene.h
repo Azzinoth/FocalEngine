@@ -91,8 +91,10 @@ namespace FocalEngine
 		std::vector<FEObject*> ImportAsset(std::string FileName);
 
 		// Scene Management
+		void PrepareForResourceDeletion(const FEObject* Resource);
 		void PrepareForGameModelDeletion(const FEGameModel* GameModel);
 		void PrepareForPrefabDeletion(const FEPrefab* Prefab);
+		void PrepareForParticleEffectDeletion(const FEParticleEffect* ParticleEffect);
 		bool IsUsingMaterial(const FEUUID& MaterialID);
 		void Clear();
 		void Update();

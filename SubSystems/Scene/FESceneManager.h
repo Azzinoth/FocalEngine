@@ -24,6 +24,8 @@ namespace FocalEngine
 		void DeleteScene(const FEUUID& ID);
 		void DeleteScene(FEScene* Scene);
 
+		void PrepareForResourceDeletion(const FEObject* Resource);
+
 		FEScene* DuplicateScene(const FEUUID& ID, std::string NewSceneName = "", std::function<bool(FEEntity*)> Filter = nullptr, FESceneFlag Flags = FESceneFlag::None);
 		FEScene* DuplicateScene(FEScene* SourceScene, std::string NewSceneName = "", std::function<bool(FEEntity*)> Filter = nullptr, FESceneFlag Flags = FESceneFlag::None);
 

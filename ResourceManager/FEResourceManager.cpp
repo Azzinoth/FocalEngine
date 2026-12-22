@@ -2321,6 +2321,14 @@ FEGameModel* FEResourceManager::LoadGameModelFromJSON(Json::Value& Root)
 
 void FEResourceManager::DeleteGameModel(const FEGameModel* GameModel)
 {
+	if (GameModel == nullptr)
+	{
+		LOG.Add("FEResourceManager::DeleteGameModel: GameModel is nullptr", "FE_RESOURCE_MANAGER", FE_LOG_WARNING);
+		return;
+	}
+
+	SCENE_MANAGER.PrepareForResourceDeletion(GameModel);
+
 	GameModels.erase(GameModel->GetID());
 	delete GameModel;
 }
@@ -4158,6 +4166,14 @@ FEPrefab* FEResourceManager::LoadPrefabFromJSON(Json::Value& Root)
 
 void FEResourceManager::DeletePrefab(const FEPrefab* Prefab)
 {
+	if (Prefab == nullptr)
+	{
+		LOG.Add("FEResourceManager::DeletePrefab: Prefab is nullptr", "FE_RESOURCE_MANAGER", FE_LOG_WARNING);
+		return;
+	}
+
+	SCENE_MANAGER.PrepareForResourceDeletion(Prefab);
+
 	Prefabs.erase(Prefab->GetID());
 	delete Prefab;
 }
@@ -7052,6 +7068,8 @@ void FEResourceManager::DeleteParticleEffect(const FEParticleEffect* ParticleEff
 		LOG.Add("FEResourceManager::DeleteParticleEffect: ParticleEffect is nullptr", "FE_RESOURCE_MANAGER", FE_LOG_WARNING);
 		return;
 	}
+
+	SCENE_MANAGER.PrepareForResourceDeletion(ParticleEffect);
 
 	ParticleEffects.erase(ParticleEffect->GetID());
 	delete ParticleEffect;

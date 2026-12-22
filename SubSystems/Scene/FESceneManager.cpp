@@ -238,6 +238,15 @@ void FESceneManager::DeleteScene(FEScene* Scene)
 	Scenes.erase(SceneID);
 }
 
+void FESceneManager::PrepareForResourceDeletion(const FEObject* Resource)
+{
+	if (Resource == nullptr)
+		return;
+
+	for (const auto& [SceneID, Scene] : Scenes)
+		Scene->PrepareForResourceDeletion(Resource);
+}
+
 void FESceneManager::Update()
 {
 	std::vector<FEScene*> ActiveScenes = GetScenesByFlagMask(FESceneFlag::Active);

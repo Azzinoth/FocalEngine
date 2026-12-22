@@ -134,6 +134,36 @@ void FEScene::Clear()
 	bIsSceneClearing = false;
 }
 
+void FEScene::PrepareForResourceDeletion(const FEObject* Resource)
+{
+	if (Resource == nullptr)
+		return;
+
+	switch (Resource->GetType())
+	{
+		case FE_GAMEMODEL:
+		{
+			PrepareForGameModelDeletion(static_cast<const FEGameModel*>(Resource));
+			break;
+		}
+
+		case FE_PREFAB:
+		{
+			PrepareForPrefabDeletion(static_cast<const FEPrefab*>(Resource));
+			break;
+		}
+
+		case FE_PARTICLE_EFFECT:
+		{
+			PrepareForParticleEffectDeletion(static_cast<const FEParticleEffect*>(Resource));
+			break;
+		}
+
+		default:
+			break;
+	}
+}
+
 // If a game model is used in some entities, we need to replace it with the default game model.
 // FE_TO_DO: Implement more efficient solution without iterating through all entities.
 void FEScene::PrepareForGameModelDeletion(const FEGameModel* GameModel)
@@ -167,6 +197,17 @@ void FEScene::PrepareForPrefabDeletion(const FEPrefab* Prefab)
 
 		if (PrefabInstanceComponent.GetPrefab() == Prefab)
 			Entity->RemoveComponent<FEPrefabInstanceComponent>();
+	}
+}
+
+void FEScene::PrepareForParticleEffectDeletion(const FEParticleEffect* ParticleEffect)
+{
+	auto ParticleComponentsView = this->Registry.view<FEParticleComponent>();
+	for (entt::entity EnTTEntity : ParticleComponentsView)
+	{
+		FEParticleComponent& ParticleComponent = ParticleComponentsView.get<FEParticleComponent>(EnTTEntity);
+		if (ParticleComponent.GetParticleEffect() == ParticleEffect)
+			ParticleComponent.SetParticleEffect(nullptr);
 	}
 }
 
