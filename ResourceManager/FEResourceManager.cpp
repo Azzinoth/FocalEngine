@@ -6867,6 +6867,7 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["Bursts"] = BurstsData;
 		EmitterData["EmissionShape"] = static_cast<int>(Emitter->EmissionShape);
 		EmitterData["ShapeRadius"] = Emitter->ShapeRadius;
+		EmitterData["ShapeInnerRadius"] = Emitter->ShapeInnerRadius;
 		EmitterData["ShapeBoxSize"]["X"] = Emitter->ShapeBoxSize.x;
 		EmitterData["ShapeBoxSize"]["Y"] = Emitter->ShapeBoxSize.y;
 		EmitterData["ShapeBoxSize"]["Z"] = Emitter->ShapeBoxSize.z;
@@ -6964,6 +6965,9 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("ShapeRadius"))
 			NewEmitter.ShapeRadius = EmitterData["ShapeRadius"].asFloat();
+
+		if (EmitterData.isMember("ShapeInnerRadius"))
+			NewEmitter.ShapeInnerRadius = EmitterData["ShapeInnerRadius"].asFloat();
 
 		if (EmitterData.isMember("ShapeBoxSize"))
 			NewEmitter.ShapeBoxSize = glm::vec3(EmitterData["ShapeBoxSize"]["X"].asFloat(), EmitterData["ShapeBoxSize"]["Y"].asFloat(), EmitterData["ShapeBoxSize"]["Z"].asFloat());

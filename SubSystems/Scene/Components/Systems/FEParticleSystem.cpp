@@ -123,7 +123,10 @@ static glm::vec3 GetRandomOffsetInShape(const FEParticleEmitter& Emitter, const 
 	switch (Emitter.EmissionShape)
 	{
 		case FEParticleEmissionShape::Sphere:
-			return GetDirectionInCone(glm::vec3(0.0f, 1.0f, 0.0f), 180.0f, SecondRandomNumber, ThirdRandomNumber) * Emitter.ShapeRadius * std::cbrt(FirstRandomNumber);
+		{
+			const float DistanceFromCenter = std::cbrt(glm::mix(std::pow(Emitter.ShapeInnerRadius, 3.0f), std::pow(Emitter.ShapeRadius, 3.0f), FirstRandomNumber));
+			return GetDirectionInCone(glm::vec3(0.0f, 1.0f, 0.0f), 180.0f, SecondRandomNumber, ThirdRandomNumber) * DistanceFromCenter;
+		}
 
 		case FEParticleEmissionShape::Box:
 			return (glm::vec3(FirstRandomNumber, SecondRandomNumber, ThirdRandomNumber) - glm::vec3(0.5f)) * Emitter.ShapeBoxSize;
@@ -133,7 +136,8 @@ static glm::vec3 GetRandomOffsetInShape(const FEParticleEmitter& Emitter, const 
 			glm::vec3 Tangent, Bitangent;
 			GetPerpendicularDirections(GetDirectionOrUp(Emitter.StartDirection), Tangent, Bitangent);
 			const float AngleAroundCenter = glm::radians(360.0f * SecondRandomNumber);
-			return (Tangent * std::cos(AngleAroundCenter) + Bitangent * std::sin(AngleAroundCenter)) * Emitter.ShapeRadius * std::sqrt(FirstRandomNumber);
+			const float DistanceFromCenter = std::sqrt(glm::mix(std::pow(Emitter.ShapeInnerRadius, 2.0f), std::pow(Emitter.ShapeRadius, 2.0f), FirstRandomNumber));
+			return (Tangent * std::cos(AngleAroundCenter) + Bitangent * std::sin(AngleAroundCenter)) * DistanceFromCenter;
 		}
 
 		default:

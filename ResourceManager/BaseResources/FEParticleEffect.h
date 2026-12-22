@@ -43,6 +43,8 @@ namespace FocalEngine
 		std::vector<FEParticleBurst> Bursts;
 		FEParticleEmissionShape EmissionShape = FEParticleEmissionShape::Point;
 		float ShapeRadius = 0.5f;
+		// Sphere and disc are empty closer to their center than this distance.
+		float ShapeInnerRadius = 0.0f;
 		glm::vec3 ShapeBoxSize = glm::vec3(1.0f);
 		bool bVelocityAwayFromShapeCenter = false;
 		float MinParticleLifetime = 0.8f;
