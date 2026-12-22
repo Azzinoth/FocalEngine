@@ -165,6 +165,19 @@ void FEParticleSystem::Update(const double DeltaTime)
 	}
 }
 
+static void MoveParticlesWithEntity(FEParticlePool& Pool, const glm::vec3& OldPosition, const glm::quat& OldRotation, const glm::vec3& NewPosition, const glm::quat& NewRotation)
+{
+	if (NewPosition == OldPosition && NewRotation == OldRotation)
+		return;
+
+	const glm::quat Turn = NewRotation * glm::inverse(OldRotation);
+	for (size_t i = 0; i < Pool.AliveCount; i++)
+	{
+		Pool.Positions[i] = NewPosition + Turn * (Pool.Positions[i] - OldPosition);
+		Pool.Velocities[i] = Turn * Pool.Velocities[i];
+	}
+}
+
 void FEParticleSystem::IndividualUpdate(FEEntity* Entity, const float DeltaTime)
 {
 	FEParticleComponent& ParticleComponent = Entity->GetComponent<FEParticleComponent>();
@@ -185,7 +198,10 @@ void FEParticleSystem::IndividualUpdate(FEEntity* Entity, const float DeltaTime)
 		}
 	}
 
-	const glm::mat4 EmitterWorldMatrix = Entity->GetComponent<FETransformComponent>().GetWorldMatrix();
+	FETransformComponent& TransformComponent = Entity->GetComponent<FETransformComponent>();
+	const glm::mat4 EmitterWorldMatrix = TransformComponent.GetWorldMatrix();
+	const glm::vec3 EntityPosition = glm::vec3(EmitterWorldMatrix[3]);
+	const glm::quat EntityRotation = TransformComponent.GetQuaternion(FE_WORLD_SPACE);
 	const double PlaybackTimeBeforeUpdate = ParticleComponent.PlaybackTime;
 	ParticleComponent.PlaybackTime += DeltaTime;
 
@@ -193,11 +209,17 @@ void FEParticleSystem::IndividualUpdate(FEEntity* Entity, const float DeltaTime)
 	{
 		FEParticleEmitter* Emitter = ParticleEffect->GetEmitter(i);
 		FEParticlePool& Pool = ParticleComponent.EmitterPools[Emitter->ID];
+		if (Emitter->bLocalSpace)
+			MoveParticlesWithEntity(Pool, ParticleComponent.LastEntityPosition, ParticleComponent.LastEntityRotation, EntityPosition, EntityRotation);
+
 		UpdatePool(Pool, *Emitter, EmitterWorldMatrix, DeltaTime, PlaybackTimeBeforeUpdate, ParticleComponent.bEmitting);
 
 		if (bDebugDrawEnabled)
 			DebugDrawPool(Pool);
 	}
+
+	ParticleComponent.LastEntityPosition = EntityPosition;
+	ParticleComponent.LastEntityRotation = EntityRotation;
 }
 
 static void SpawnParticle(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix)

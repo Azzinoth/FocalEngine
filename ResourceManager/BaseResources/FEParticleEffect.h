@@ -39,6 +39,8 @@ namespace FocalEngine
 		// Emitter that is not looping stops to emit after Duration seconds, its particles live on.
 		float Duration = 5.0f;
 		bool bLooping = true;
+		// Particles that are alive move and turn together with the entity, otherwise they stay where they were emitted.
+		bool bLocalSpace = false;
 		// Bursts emit their particles at once, a looping emitter repeats them in each cycle of its duration.
 		std::vector<FEParticleBurst> Bursts;
 		FEParticleEmissionShape EmissionShape = FEParticleEmissionShape::Point;

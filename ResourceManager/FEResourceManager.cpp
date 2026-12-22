@@ -6856,6 +6856,7 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["StartDelay"] = Emitter->StartDelay;
 		EmitterData["Duration"] = Emitter->Duration;
 		EmitterData["Looping"] = Emitter->bLooping;
+		EmitterData["LocalSpace"] = Emitter->bLocalSpace;
 		Json::Value BurstsData = Json::arrayValue;
 		for (const FEParticleBurst& Burst : Emitter->Bursts)
 		{
@@ -6948,6 +6949,9 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("Looping"))
 			NewEmitter.bLooping = EmitterData["Looping"].asBool();
+
+		if (EmitterData.isMember("LocalSpace"))
+			NewEmitter.bLocalSpace = EmitterData["LocalSpace"].asBool();
 
 		if (EmitterData.isMember("Bursts"))
 		{

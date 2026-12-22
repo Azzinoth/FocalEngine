@@ -63,6 +63,8 @@ namespace FocalEngine
 		FEParticleEffect* ParticleEffect = nullptr;
 
 		std::unordered_map<FEUUID, FEParticlePool> EmitterPools;
+		glm::vec3 LastEntityPosition = glm::vec3(0.0f);
+		glm::quat LastEntityRotation = glm::quat(1.0f, glm::vec3(0.0f));
 		double PlaybackTime = 0.0;
 		float PlaybackSpeed = 1.0f;
 		bool bEmitting = true;
