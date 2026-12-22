@@ -6865,6 +6865,10 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["MaxStartSpeed"] = Emitter->MaxStartSpeed;
 		EmitterData["MinStartSize"] = Emitter->MinStartSize;
 		EmitterData["MaxStartSize"] = Emitter->MaxStartSize;
+		EmitterData["MinStartRotation"] = Emitter->MinStartRotation;
+		EmitterData["MaxStartRotation"] = Emitter->MaxStartRotation;
+		EmitterData["MinRotationSpeed"] = Emitter->MinRotationSpeed;
+		EmitterData["MaxRotationSpeed"] = Emitter->MaxRotationSpeed;
 		EmitterData["RandomStartColorFrom"]["R"] = Emitter->RandomStartColorFrom.x;
 		EmitterData["RandomStartColorFrom"]["G"] = Emitter->RandomStartColorFrom.y;
 		EmitterData["RandomStartColorFrom"]["B"] = Emitter->RandomStartColorFrom.z;
@@ -6967,6 +6971,18 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("MaxStartSize"))
 			NewEmitter.MaxStartSize = EmitterData["MaxStartSize"].asFloat();
+
+		if (EmitterData.isMember("MinStartRotation"))
+			NewEmitter.MinStartRotation = EmitterData["MinStartRotation"].asFloat();
+
+		if (EmitterData.isMember("MaxStartRotation"))
+			NewEmitter.MaxStartRotation = EmitterData["MaxStartRotation"].asFloat();
+
+		if (EmitterData.isMember("MinRotationSpeed"))
+			NewEmitter.MinRotationSpeed = EmitterData["MinRotationSpeed"].asFloat();
+
+		if (EmitterData.isMember("MaxRotationSpeed"))
+			NewEmitter.MaxRotationSpeed = EmitterData["MaxRotationSpeed"].asFloat();
 
 		if (EmitterData.isMember("RandomStartColorFrom"))
 			NewEmitter.RandomStartColorFrom = glm::vec4(EmitterData["RandomStartColorFrom"]["R"].asFloat(), EmitterData["RandomStartColorFrom"]["G"].asFloat(), EmitterData["RandomStartColorFrom"]["B"].asFloat(), EmitterData["RandomStartColorFrom"]["A"].asFloat());

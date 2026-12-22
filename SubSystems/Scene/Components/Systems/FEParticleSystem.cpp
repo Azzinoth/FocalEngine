@@ -52,10 +52,13 @@ void FEParticleSystem::InitializeRenderingBuffers()
 	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, InstanceBuffer));
 	FE_GL_ERROR(glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, PositionAndSize))));
 	FE_GL_ERROR(glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, Color))));
+	FE_GL_ERROR(glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, Rotation))));
 	FE_GL_ERROR(glEnableVertexAttribArray(1));
 	FE_GL_ERROR(glEnableVertexAttribArray(2));
+	FE_GL_ERROR(glEnableVertexAttribArray(3));
 	FE_GL_ERROR(glVertexAttribDivisor(1, 1));
 	FE_GL_ERROR(glVertexAttribDivisor(2, 1));
+	FE_GL_ERROR(glVertexAttribDivisor(3, 1));
 
 	FE_GL_ERROR(glBindVertexArray(0));
 	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
@@ -70,6 +73,8 @@ static const uint32_t RandomValueOfSecondShapeCoordinate = 5;
 static const uint32_t RandomValueOfThirdShapeCoordinate = 6;
 static const uint32_t RandomValueOfSize = 7;
 static const uint32_t RandomValueOfColor = 8;
+static const uint32_t RandomValueOfRotation = 9;
+static const uint32_t RandomValueOfRotationSpeed = 10;
 
 static glm::vec3 GetDirectionOrUp(const glm::vec3& Vector)
 {
@@ -353,13 +358,16 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	{
 		const size_t ParticleIndex = bFarParticlesAreDrawnFirst ? DrawOrderKeys[i].ParticleIndex : i;
 		const float PartOfLifetime = Pool.Ages[ParticleIndex] / Pool.Lifetimes[ParticleIndex];
-		// Start size and color come from the seed, so they stay the same for the whole life of a particle.
+		// Random values come from the seed, so they stay the same for the whole life of a particle.
 		const uint32_t Seed = Pool.Seeds[ParticleIndex];
 		const float StartSize = FERandom::GetRandomNumberInRange(Seed, RandomValueOfSize, Emitter.MinStartSize, Emitter.MaxStartSize);
 		const glm::vec4 StartColor = glm::mix(Emitter.RandomStartColorFrom, Emitter.RandomStartColorTo, FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfColor));
+		const float StartRotation = FERandom::GetRandomNumberInRange(Seed, RandomValueOfRotation, Emitter.MinStartRotation, Emitter.MaxStartRotation);
+		const float RotationSpeed = FERandom::GetRandomNumberInRange(Seed, RandomValueOfRotationSpeed, Emitter.MinRotationSpeed, Emitter.MaxRotationSpeed);
 		const float Size = std::max(0.0f, StartSize * Emitter.SizeOverLifetime.GetValue(PartOfLifetime));
 		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[ParticleIndex], Size);
 		InstanceData[i].Color = StartColor * Emitter.ColorOverLifetime.GetColor(PartOfLifetime);
+		InstanceData[i].Rotation = glm::radians(StartRotation + RotationSpeed * Pool.Ages[ParticleIndex]);
 	}
 
 	// New storage on every upload, so the driver does not wait for the GPU to finish the previous draw from this buffer.
