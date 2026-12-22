@@ -6863,11 +6863,16 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["SpreadAngle"] = Emitter->SpreadAngle;
 		EmitterData["MinStartSpeed"] = Emitter->MinStartSpeed;
 		EmitterData["MaxStartSpeed"] = Emitter->MaxStartSpeed;
-		EmitterData["StartSize"] = Emitter->StartSize;
-		EmitterData["StartColor"]["R"] = Emitter->StartColor.x;
-		EmitterData["StartColor"]["G"] = Emitter->StartColor.y;
-		EmitterData["StartColor"]["B"] = Emitter->StartColor.z;
-		EmitterData["StartColor"]["A"] = Emitter->StartColor.w;
+		EmitterData["MinStartSize"] = Emitter->MinStartSize;
+		EmitterData["MaxStartSize"] = Emitter->MaxStartSize;
+		EmitterData["RandomStartColorFrom"]["R"] = Emitter->RandomStartColorFrom.x;
+		EmitterData["RandomStartColorFrom"]["G"] = Emitter->RandomStartColorFrom.y;
+		EmitterData["RandomStartColorFrom"]["B"] = Emitter->RandomStartColorFrom.z;
+		EmitterData["RandomStartColorFrom"]["A"] = Emitter->RandomStartColorFrom.w;
+		EmitterData["RandomStartColorTo"]["R"] = Emitter->RandomStartColorTo.x;
+		EmitterData["RandomStartColorTo"]["G"] = Emitter->RandomStartColorTo.y;
+		EmitterData["RandomStartColorTo"]["B"] = Emitter->RandomStartColorTo.z;
+		EmitterData["RandomStartColorTo"]["A"] = Emitter->RandomStartColorTo.w;
 		EmitterData["Acceleration"]["X"] = Emitter->Acceleration.x;
 		EmitterData["Acceleration"]["Y"] = Emitter->Acceleration.y;
 		EmitterData["Acceleration"]["Z"] = Emitter->Acceleration.z;
@@ -6956,11 +6961,17 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 		if (EmitterData.isMember("MaxStartSpeed"))
 			NewEmitter.MaxStartSpeed = EmitterData["MaxStartSpeed"].asFloat();
 
-		if (EmitterData.isMember("StartSize"))
-			NewEmitter.StartSize = EmitterData["StartSize"].asFloat();
+		if (EmitterData.isMember("MinStartSize"))
+			NewEmitter.MinStartSize = EmitterData["MinStartSize"].asFloat();
 
-		if (EmitterData.isMember("StartColor"))
-			NewEmitter.StartColor = glm::vec4(EmitterData["StartColor"]["R"].asFloat(), EmitterData["StartColor"]["G"].asFloat(), EmitterData["StartColor"]["B"].asFloat(), EmitterData["StartColor"]["A"].asFloat());
+		if (EmitterData.isMember("MaxStartSize"))
+			NewEmitter.MaxStartSize = EmitterData["MaxStartSize"].asFloat();
+
+		if (EmitterData.isMember("RandomStartColorFrom"))
+			NewEmitter.RandomStartColorFrom = glm::vec4(EmitterData["RandomStartColorFrom"]["R"].asFloat(), EmitterData["RandomStartColorFrom"]["G"].asFloat(), EmitterData["RandomStartColorFrom"]["B"].asFloat(), EmitterData["RandomStartColorFrom"]["A"].asFloat());
+
+		if (EmitterData.isMember("RandomStartColorTo"))
+			NewEmitter.RandomStartColorTo = glm::vec4(EmitterData["RandomStartColorTo"]["R"].asFloat(), EmitterData["RandomStartColorTo"]["G"].asFloat(), EmitterData["RandomStartColorTo"]["B"].asFloat(), EmitterData["RandomStartColorTo"]["A"].asFloat());
 
 		if (EmitterData.isMember("Acceleration"))
 			NewEmitter.Acceleration = glm::vec3(EmitterData["Acceleration"]["X"].asFloat(), EmitterData["Acceleration"]["Y"].asFloat(), EmitterData["Acceleration"]["Z"].asFloat());

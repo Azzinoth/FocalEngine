@@ -68,6 +68,8 @@ static const uint32_t RandomValueOfAngleAroundAxis = 3;
 static const uint32_t RandomValueOfFirstShapeCoordinate = 4;
 static const uint32_t RandomValueOfSecondShapeCoordinate = 5;
 static const uint32_t RandomValueOfThirdShapeCoordinate = 6;
+static const uint32_t RandomValueOfSize = 7;
+static const uint32_t RandomValueOfColor = 8;
 
 static glm::vec3 GetDirectionOrUp(const glm::vec3& Vector)
 {
@@ -345,9 +347,13 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	{
 		const size_t ParticleIndex = bFarParticlesAreDrawnFirst ? DrawOrderKeys[i].ParticleIndex : i;
 		const float PartOfLifetime = Pool.Ages[ParticleIndex] / Pool.Lifetimes[ParticleIndex];
-		const float Size = std::max(0.0f, Emitter.StartSize * Emitter.SizeOverLifetime.GetValue(PartOfLifetime));
+		// Start size and color come from the seed, so they stay the same for the whole life of a particle.
+		const uint32_t Seed = Pool.Seeds[ParticleIndex];
+		const float StartSize = FERandom::GetRandomNumberInRange(Seed, RandomValueOfSize, Emitter.MinStartSize, Emitter.MaxStartSize);
+		const glm::vec4 StartColor = glm::mix(Emitter.RandomStartColorFrom, Emitter.RandomStartColorTo, FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfColor));
+		const float Size = std::max(0.0f, StartSize * Emitter.SizeOverLifetime.GetValue(PartOfLifetime));
 		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[ParticleIndex], Size);
-		InstanceData[i].Color = Emitter.StartColor * Emitter.ColorOverLifetime.GetColor(PartOfLifetime);
+		InstanceData[i].Color = StartColor * Emitter.ColorOverLifetime.GetColor(PartOfLifetime);
 	}
 
 	// New storage on every upload, so the driver does not wait for the GPU to finish the previous draw from this buffer.

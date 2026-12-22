@@ -44,8 +44,10 @@ namespace FocalEngine
 		float SpreadAngle = 20.0f;
 		float MinStartSpeed = 4.0f;
 		float MaxStartSpeed = 6.0f;
-		float StartSize = 0.2f;
-		glm::vec4 StartColor = glm::vec4(1.0f, 0.61f, 0.72f, 1.0f);
+		float MinStartSize = 0.2f;
+		float MaxStartSize = 0.2f;
+		glm::vec4 RandomStartColorFrom = glm::vec4(1.0f, 0.61f, 0.72f, 1.0f);
+		glm::vec4 RandomStartColorTo = glm::vec4(1.0f, 0.61f, 0.72f, 1.0f);
 		glm::vec3 Acceleration = glm::vec3(0.0f, -9.81f, 0.0f);
 		FEGradient ColorOverLifetime;
 		FECurve SizeOverLifetime = FECurve(1.0f);
