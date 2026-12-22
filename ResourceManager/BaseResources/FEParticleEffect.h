@@ -13,6 +13,12 @@ namespace FocalEngine
 		Disc
 	};
 
+	enum class FEParticleFlipbookMode
+	{
+		OverLifetime,
+		RandomFrame
+	};
+
 	struct FEParticleBurst
 	{
 		// Seconds from the start of a cycle of the emitter, a burst with a time that is not less than Duration of the emitter never happens.
@@ -57,6 +63,10 @@ namespace FocalEngine
 		FEGradient ColorOverLifetime;
 		FECurve SizeOverLifetime = FECurve(1.0f);
 		FEUUID TextureID;
+		// Texture is a grid of frames, they go row by row from the left top corner.
+		int FlipbookColumns = 1;
+		int FlipbookRows = 1;
+		FEParticleFlipbookMode FlipbookMode = FEParticleFlipbookMode::OverLifetime;
 		FEBlendMode BlendMode = FEBlendMode::Additive;
 		// Particles fade out over this distance in front of scene geometry, 0 turns the fade off.
 		float FadeDistanceToSceneGeometry = 0.0f;

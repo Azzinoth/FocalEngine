@@ -6884,6 +6884,9 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["ColorOverLifetime"] = Emitter->ColorOverLifetime.ToJson();
 		EmitterData["SizeOverLifetime"] = Emitter->SizeOverLifetime.ToJson();
 		EmitterData["TextureID"] = UNIQUE_ID.ToString(Emitter->TextureID);
+		EmitterData["FlipbookColumns"] = Emitter->FlipbookColumns;
+		EmitterData["FlipbookRows"] = Emitter->FlipbookRows;
+		EmitterData["FlipbookMode"] = static_cast<int>(Emitter->FlipbookMode);
 		EmitterData["BlendMode"] = static_cast<int>(Emitter->BlendMode);
 		EmitterData["FadeDistanceToSceneGeometry"] = Emitter->FadeDistanceToSceneGeometry;
 
@@ -7004,6 +7007,15 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("TextureID"))
 			NewEmitter.TextureID = UNIQUE_ID.FromString(EmitterData["TextureID"].asString());
+
+		if (EmitterData.isMember("FlipbookColumns"))
+			NewEmitter.FlipbookColumns = EmitterData["FlipbookColumns"].asInt();
+
+		if (EmitterData.isMember("FlipbookRows"))
+			NewEmitter.FlipbookRows = EmitterData["FlipbookRows"].asInt();
+
+		if (EmitterData.isMember("FlipbookMode"))
+			NewEmitter.FlipbookMode = static_cast<FEParticleFlipbookMode>(EmitterData["FlipbookMode"].asInt());
 
 		if (EmitterData.isMember("BlendMode"))
 			NewEmitter.BlendMode = static_cast<FEBlendMode>(EmitterData["BlendMode"].asInt());

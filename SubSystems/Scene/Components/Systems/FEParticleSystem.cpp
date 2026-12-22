@@ -53,12 +53,15 @@ void FEParticleSystem::InitializeRenderingBuffers()
 	FE_GL_ERROR(glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, PositionAndSize))));
 	FE_GL_ERROR(glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, Color))));
 	FE_GL_ERROR(glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, Rotation))));
+	FE_GL_ERROR(glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, sizeof(FEParticleInstanceData), reinterpret_cast<void*>(offsetof(FEParticleInstanceData, FlipbookFrame))));
 	FE_GL_ERROR(glEnableVertexAttribArray(1));
 	FE_GL_ERROR(glEnableVertexAttribArray(2));
 	FE_GL_ERROR(glEnableVertexAttribArray(3));
+	FE_GL_ERROR(glEnableVertexAttribArray(4));
 	FE_GL_ERROR(glVertexAttribDivisor(1, 1));
 	FE_GL_ERROR(glVertexAttribDivisor(2, 1));
 	FE_GL_ERROR(glVertexAttribDivisor(3, 1));
+	FE_GL_ERROR(glVertexAttribDivisor(4, 1));
 
 	FE_GL_ERROR(glBindVertexArray(0));
 	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
@@ -75,6 +78,7 @@ static const uint32_t RandomValueOfSize = 7;
 static const uint32_t RandomValueOfColor = 8;
 static const uint32_t RandomValueOfRotation = 9;
 static const uint32_t RandomValueOfRotationSpeed = 10;
+static const uint32_t RandomValueOfFlipbookFrame = 11;
 
 static glm::vec3 GetDirectionOrUp(const glm::vec3& Vector)
 {
@@ -331,6 +335,13 @@ void FEParticleSystem::Render(FEEntity* Entity, FEEntity* Camera, FETexture* Sce
 	ParticleShader->Stop();
 }
 
+static int GetFlipbookFrame(const FEParticleEmitter& Emitter, const uint32_t Seed, const float PartOfLifetime)
+{
+	const int FrameCount = Emitter.FlipbookColumns * Emitter.FlipbookRows;
+	const float PartOfFlipbook = Emitter.FlipbookMode == FEParticleFlipbookMode::RandomFrame ? FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfFlipbookFrame) : PartOfLifetime;
+	return std::min(static_cast<int>(PartOfFlipbook * FrameCount), FrameCount - 1);
+}
+
 void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& ViewMatrix, const bool bSceneDepthIsAvailable)
 {
 	// Translucent and PremultipliedAlpha look right only when far particles are drawn first, other modes look the same in any order.
@@ -368,6 +379,7 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[ParticleIndex], Size);
 		InstanceData[i].Color = StartColor * Emitter.ColorOverLifetime.GetColor(PartOfLifetime);
 		InstanceData[i].Rotation = glm::radians(StartRotation + RotationSpeed * Pool.Ages[ParticleIndex]);
+		InstanceData[i].FlipbookFrame = static_cast<float>(GetFlipbookFrame(Emitter, Seed, PartOfLifetime));
 	}
 
 	// New storage on every upload, so the driver does not wait for the GPU to finish the previous draw from this buffer.
@@ -378,6 +390,8 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	// Texture that was deleted is not found, particles are drawn without it.
 	FETexture* Texture = RESOURCE_MANAGER.GetTexture(Emitter.TextureID);
 	ParticleShader->UpdateUniformData("HasTexture", Texture != nullptr ? 1 : 0);
+	ParticleShader->UpdateUniformData("FlipbookColumns", Emitter.FlipbookColumns);
+	ParticleShader->UpdateUniformData("FlipbookRows", Emitter.FlipbookRows);
 	ParticleShader->UpdateUniformData("BlendMode", static_cast<int>(Emitter.BlendMode));
 	ParticleShader->UpdateUniformData("FadeDistanceToSceneGeometry", bSceneDepthIsAvailable ? Emitter.FadeDistanceToSceneGeometry : 0.0f);
 	ParticleShader->LoadUniformsDataToGPU();
