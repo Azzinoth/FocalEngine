@@ -1,5 +1,7 @@
 in vec2 CornerInQuad;
 in vec2 UV;
+in vec2 NextFrameUV;
+flat in float PartOfNextFrame;
 in vec4 ParticleColor;
 
 @Texture@ ParticleTexture;
@@ -22,6 +24,13 @@ float GetDistanceFromCamera(float Depth)
 	return 2.0 * FENearPlane * FEFarPlane / (FEFarPlane + FENearPlane - NormalizedDeviceDepth * (FEFarPlane - FENearPlane));
 }
 
+// Colors of a texture are turned to linear space, as albedo of materials is.
+vec4 GetTextureColor(vec2 TextureUV)
+{
+	vec4 TextureColor = texture(ParticleTexture, TextureUV);
+	return vec4(pow(TextureColor.rgb, vec3(FEGamma)), TextureColor.a);
+}
+
 void main(void)
 {
 	vec4 Color = ParticleColor;
@@ -36,9 +45,9 @@ void main(void)
 	vec4 TextureColor = vec4(1.0, 1.0, 1.0, clamp(1.0 - length(CornerInQuad), 0.0, 1.0));
 	if (HasTexture != 0)
 	{
-		// Colors of a texture are turned to linear space, as albedo of materials is.
-		TextureColor = texture(ParticleTexture, UV);
-		TextureColor.rgb = pow(TextureColor.rgb, vec3(FEGamma));
+		TextureColor = GetTextureColor(UV);
+		if (PartOfNextFrame > 0.0)
+			TextureColor = mix(TextureColor, GetTextureColor(NextFrameUV), PartOfNextFrame);
 	}
 
 	OutColor = TextureColor * Color;

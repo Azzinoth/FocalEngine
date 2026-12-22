@@ -8,18 +8,28 @@ layout (location = 4) in float FlipbookFrame;
 @ProjectionMatrix@
 uniform int FlipbookColumns;
 uniform int FlipbookRows;
+uniform int FlipbookFrameCount;
 
 out vec2 CornerInQuad;
 out vec2 UV;
+out vec2 NextFrameUV;
+flat out float PartOfNextFrame;
 out vec4 ParticleColor;
+
+vec2 GetUVInFlipbook(int Frame, vec2 UVInFrame)
+{
+	return (vec2(Frame % FlipbookColumns, Frame / FlipbookColumns) + UVInFrame) / vec2(FlipbookColumns, FlipbookRows);
+}
 
 void main(void)
 {
 	CornerInQuad = QuadCorner;
 	// First row of a texture is the top of its picture.
-	UV = vec2(QuadCorner.x, -QuadCorner.y) * 0.5 + 0.5;
+	vec2 UVInFrame = vec2(QuadCorner.x, -QuadCorner.y) * 0.5 + 0.5;
 	int Frame = int(FlipbookFrame);
-	UV = (vec2(Frame % FlipbookColumns, Frame / FlipbookColumns) + UV) / vec2(FlipbookColumns, FlipbookRows);
+	UV = GetUVInFlipbook(Frame, UVInFrame);
+	NextFrameUV = GetUVInFlipbook((Frame + 1) % FlipbookFrameCount, UVInFrame);
+	PartOfNextFrame = fract(FlipbookFrame);
 	ParticleColor = Color;
 
 	// Quad is built in view space, so it always faces the camera.

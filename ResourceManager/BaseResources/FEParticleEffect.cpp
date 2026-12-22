@@ -1,6 +1,11 @@
 #include "FEParticleEffect.h"
 using namespace FocalEngine;
 
+int FEParticleEmitter::GetFlipbookFrameCount() const
+{
+	return std::max(1, FlipbookColumns * FlipbookRows - FlipbookEmptyCellCount);
+}
+
 FEParticleEffect::FEParticleEffect(const std::string& Name) : FEObject(FE_PARTICLE_EFFECT, Name) {}
 
 FEParticleEffect::~FEParticleEffect() {}

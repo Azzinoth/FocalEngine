@@ -16,7 +16,8 @@ namespace FocalEngine
 	enum class FEParticleFlipbookMode
 	{
 		OverLifetime,
-		RandomFrame
+		RandomFrame,
+		Loop
 	};
 
 	struct FEParticleBurst
@@ -66,10 +67,16 @@ namespace FocalEngine
 		// Texture is a grid of frames, they go row by row from the left top corner.
 		int FlipbookColumns = 1;
 		int FlipbookRows = 1;
+		// Cells at the end of the grid that have no frame.
+		int FlipbookEmptyCellCount = 0;
 		FEParticleFlipbookMode FlipbookMode = FEParticleFlipbookMode::OverLifetime;
+		float FlipbookFramesPerSecond = 30.0f;
+		bool bBlendFlipbookFrames = false;
 		FEBlendMode BlendMode = FEBlendMode::Additive;
 		// Particles fade out over this distance in front of scene geometry, 0 turns the fade off.
 		float FadeDistanceToSceneGeometry = 0.0f;
+
+		int GetFlipbookFrameCount() const;
 	};
 
 	class FEParticleEffect : public FEObject

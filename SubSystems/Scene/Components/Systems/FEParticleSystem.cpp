@@ -335,11 +335,27 @@ void FEParticleSystem::Render(FEEntity* Entity, FEEntity* Camera, FETexture* Sce
 	ParticleShader->Stop();
 }
 
-static int GetFlipbookFrame(const FEParticleEmitter& Emitter, const uint32_t Seed, const float PartOfLifetime)
+// Fractional part of the result is how much of the next frame is blended in.
+static float GetFlipbookFrame(const FEParticleEmitter& Emitter, const uint32_t Seed, const float Age, const float PartOfLifetime)
 {
-	const int FrameCount = Emitter.FlipbookColumns * Emitter.FlipbookRows;
-	const float PartOfFlipbook = Emitter.FlipbookMode == FEParticleFlipbookMode::RandomFrame ? FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfFlipbookFrame) : PartOfLifetime;
-	return std::min(static_cast<int>(PartOfFlipbook * FrameCount), FrameCount - 1);
+	const float FrameCount = static_cast<float>(Emitter.GetFlipbookFrameCount());
+	const float RandomFrame = FERandom::GetRandomNumberFromSeed(Seed, RandomValueOfFlipbookFrame) * FrameCount;
+	float Frame = 0.0f;
+	switch (Emitter.FlipbookMode)
+	{
+		case FEParticleFlipbookMode::RandomFrame:
+			return std::floor(RandomFrame);
+
+		// Loop starts at a random frame, so particles do not play it in sync.
+		case FEParticleFlipbookMode::Loop:
+			Frame = std::fmod(RandomFrame + Age * Emitter.FlipbookFramesPerSecond, FrameCount);
+			break;
+
+		default:
+			Frame = std::min(PartOfLifetime * FrameCount, FrameCount - 1.0f);
+	}
+
+	return Emitter.bBlendFlipbookFrames ? Frame : std::floor(Frame);
 }
 
 void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& ViewMatrix, const bool bSceneDepthIsAvailable)
@@ -379,7 +395,7 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 		InstanceData[i].PositionAndSize = glm::vec4(Pool.Positions[ParticleIndex], Size);
 		InstanceData[i].Color = StartColor * Emitter.ColorOverLifetime.GetColor(PartOfLifetime);
 		InstanceData[i].Rotation = glm::radians(StartRotation + RotationSpeed * Pool.Ages[ParticleIndex]);
-		InstanceData[i].FlipbookFrame = static_cast<float>(GetFlipbookFrame(Emitter, Seed, PartOfLifetime));
+		InstanceData[i].FlipbookFrame = GetFlipbookFrame(Emitter, Seed, Pool.Ages[ParticleIndex], PartOfLifetime);
 	}
 
 	// New storage on every upload, so the driver does not wait for the GPU to finish the previous draw from this buffer.
@@ -392,6 +408,7 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	ParticleShader->UpdateUniformData("HasTexture", Texture != nullptr ? 1 : 0);
 	ParticleShader->UpdateUniformData("FlipbookColumns", Emitter.FlipbookColumns);
 	ParticleShader->UpdateUniformData("FlipbookRows", Emitter.FlipbookRows);
+	ParticleShader->UpdateUniformData("FlipbookFrameCount", Emitter.GetFlipbookFrameCount());
 	ParticleShader->UpdateUniformData("BlendMode", static_cast<int>(Emitter.BlendMode));
 	ParticleShader->UpdateUniformData("FadeDistanceToSceneGeometry", bSceneDepthIsAvailable ? Emitter.FadeDistanceToSceneGeometry : 0.0f);
 	ParticleShader->LoadUniformsDataToGPU();
