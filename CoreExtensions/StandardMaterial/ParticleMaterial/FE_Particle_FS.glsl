@@ -10,6 +10,7 @@ uniform int HasTexture;
 uniform int BlendMode;
 uniform float FEGamma;
 uniform float FadeDistanceToSceneGeometry;
+uniform float FadeDistanceToCamera;
 uniform float FENearPlane;
 uniform float FEFarPlane;
 
@@ -40,6 +41,10 @@ void main(void)
 		float DistanceToSceneGeometry = GetDistanceFromCamera(texelFetch(SceneDepthTexture, ivec2(gl_FragCoord.xy), 0).r) - GetDistanceFromCamera(gl_FragCoord.z);
 		Color.a *= clamp(DistanceToSceneGeometry / FadeDistanceToSceneGeometry, 0.0, 1.0);
 	}
+
+	// Particle is fully transparent at the near plane, where it is cut off.
+	if (FadeDistanceToCamera > 0.0)
+		Color.a *= clamp((GetDistanceFromCamera(gl_FragCoord.z) - FENearPlane) / FadeDistanceToCamera, 0.0, 1.0);
 
 	// Without a texture, particle is a soft round dot.
 	vec4 TextureColor = vec4(1.0, 1.0, 1.0, clamp(1.0 - length(CornerInQuad), 0.0, 1.0));

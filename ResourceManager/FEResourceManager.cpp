@@ -6913,6 +6913,7 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["BlendFlipbookFrames"] = Emitter->bBlendFlipbookFrames;
 		EmitterData["BlendMode"] = static_cast<int>(Emitter->BlendMode);
 		EmitterData["FadeDistanceToSceneGeometry"] = Emitter->FadeDistanceToSceneGeometry;
+		EmitterData["FadeDistanceToCamera"] = Emitter->FadeDistanceToCamera;
 		EmitterData["StretchBySpeed"] = Emitter->StretchBySpeed;
 
 		EmittersData.append(EmitterData);
@@ -7071,6 +7072,9 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("FadeDistanceToSceneGeometry"))
 			NewEmitter.FadeDistanceToSceneGeometry = EmitterData["FadeDistanceToSceneGeometry"].asFloat();
+
+		if (EmitterData.isMember("FadeDistanceToCamera"))
+			NewEmitter.FadeDistanceToCamera = EmitterData["FadeDistanceToCamera"].asFloat();
 
 		if (EmitterData.isMember("StretchBySpeed"))
 			NewEmitter.StretchBySpeed = EmitterData["StretchBySpeed"].asFloat();

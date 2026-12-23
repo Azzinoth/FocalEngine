@@ -451,6 +451,7 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	ParticleShader->UpdateUniformData("StretchBySpeed", Emitter.StretchBySpeed);
 	ParticleShader->UpdateUniformData("BlendMode", static_cast<int>(Emitter.BlendMode));
 	ParticleShader->UpdateUniformData("FadeDistanceToSceneGeometry", bSceneDepthIsAvailable ? Emitter.FadeDistanceToSceneGeometry : 0.0f);
+	ParticleShader->UpdateUniformData("FadeDistanceToCamera", Emitter.FadeDistanceToCamera);
 	ParticleShader->LoadUniformsDataToGPU();
 	if (Texture != nullptr)
 		Texture->Bind(0);
