@@ -394,8 +394,13 @@ void FERenderer::LoadUniformBlocks(FEScene* CurrentScene)
 				DirectionalLightInfo.BiasFixed = -1.0f;
 			DirectionalLightInfo.BiasVariableIntensity = LightComponent.ShadowBiasVariableIntensity;
 			DirectionalLightInfo.Intensity = LightComponent.GetIntensity();
+			continue;
 		}
-		else if (LightComponent.GetType() == FE_SPOT_LIGHT)
+
+		if (Index >= FE_MAX_LIGHTS)
+			continue;
+
+		if (LightComponent.GetType() == FE_SPOT_LIGHT)
 		{
 			Info[Index].TypeAndAngles = glm::vec4(LightComponent.GetType(),
 												  glm::cos(glm::radians(LightComponent.GetSpotAngle())),
@@ -430,16 +435,8 @@ void FERenderer::LoadUniformBlocks(FEScene* CurrentScene)
 				// If shader uniform block was not assigned yet.
 				if (IteratorBlock->second == GL_INVALID_INDEX)
 					IteratorBlock->second = UniformBufferForLights;
-				// adding 4 because vec3 in shader buffer will occupy 16 bytes not 12.
-				const size_t SizeOfFELightShaderInfo = sizeof(FELightShaderInfo);// +4;
 				FE_GL_ERROR(glBindBuffer(GL_UNIFORM_BUFFER, IteratorBlock->second));
-
-				//FE_GL_ERROR(glBufferSubData(GL_UNIFORM_BUFFER, 0, SizeOfFELightShaderInfo * Info.size(), &Info));
-				for (size_t j = 0; j < Info.size(); j++)
-				{
-					FE_GL_ERROR(glBufferSubData(GL_UNIFORM_BUFFER, j * SizeOfFELightShaderInfo, SizeOfFELightShaderInfo, &Info[j]));
-				}
-
+				FE_GL_ERROR(glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(FELightShaderInfo) * Info.size(), Info.data()));
 				FE_GL_ERROR(glBindBuffer(GL_UNIFORM_BUFFER, 0));
 			}
 			else if (IteratorBlock->first == DirectionalLightInfoHash)

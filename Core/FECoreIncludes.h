@@ -55,7 +55,7 @@
 	while (glGetError() != GL_NO_ERROR) {}	\
 }
 
-#define FE_MAX_LIGHTS 10
+#define FE_MAX_LIGHTS 64
 #define FE_CSM_UNIT 28
 #define FE_MESH_VERSION 0.02f
 #define FE_LINE_COLLECTION_VERSION 0.01f

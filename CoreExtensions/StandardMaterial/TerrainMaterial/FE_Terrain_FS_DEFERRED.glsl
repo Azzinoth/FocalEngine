@@ -15,7 +15,7 @@ uniform float FEMetalness;
 uniform float FEMetalnessMapPresent;
 uniform float FEMetalnessMapIntensity;
 
-#define MAX_LIGHTS 10
+#define MAX_LIGHTS 64
 in GS_OUT
 {
 	vec2 UV;

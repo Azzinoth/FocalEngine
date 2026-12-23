@@ -10,7 +10,7 @@
 
 uniform	float FETiling;
 
-#define MAX_LIGHTS 10
+#define MAX_LIGHTS 64
 out VS_OUT
 {
 	vec2 UV;
