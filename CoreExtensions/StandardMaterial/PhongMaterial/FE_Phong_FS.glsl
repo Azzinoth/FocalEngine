@@ -330,8 +330,13 @@ vec3 directionalLightColor(vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 ba
 
 vec3 pointLightColor(FELight light, vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 baseColor)
 {
+	float range = light.position.w;
 	float distance = length(light.position.xyz - fragPosition);
-	float attenuation = 1.0 / (1.0 + 0.09 * distance + 0.032 * (distance * distance));
+	if (distance >= range)
+		return vec3(0.0);
+
+	float rangeFade = 1.0 - pow(distance / range, 4.0);
+	float attenuation = rangeFade * rangeFade / (1.0 + 0.09 * distance + 0.032 * (distance * distance));
 	vec3 lightDirection = normalize(light.position.xyz - fragPosition);
 
 	// diffuse part

@@ -377,10 +377,11 @@ void FERenderer::LoadUniformBlocks(FEScene* CurrentScene)
 		FEEntity* LightEntity = CurrentScene->GetEntity(LightsIDList[i]);
 		FETransformComponent& TransformComponent = LightEntity->GetComponent<FETransformComponent>();
 		FELightComponent& LightComponent = LightEntity->GetComponent<FELightComponent>();
+		const glm::vec3 WorldPosition = glm::vec3(TransformComponent.GetWorldMatrix()[3]);
 
 		if (LightComponent.GetType() == FE_DIRECTIONAL_LIGHT)
 		{
-			DirectionalLightInfo.Position = glm::vec4(TransformComponent.GetPosition(), 0.0f);
+			DirectionalLightInfo.Position = glm::vec4(WorldPosition, 0.0f);
 			DirectionalLightInfo.Color = glm::vec4(LightComponent.GetColor() * LightComponent.GetIntensity(), 0.0f);
 			DirectionalLightInfo.Direction = glm::vec4(LIGHT_SYSTEM.GetDirection(LightEntity), 0.0f);
 			DirectionalLightInfo.CSM0 = LightComponent.CascadeData[0].ProjectionMatrix * LightComponent.CascadeData[0].ViewMatrix;
@@ -414,7 +415,7 @@ void FERenderer::LoadUniformBlocks(FEScene* CurrentScene)
 			Info[Index].TypeAndAngles = glm::vec4(LightComponent.GetType(), 0.0f, 0.0f, 0.0f);
 		}
 
-		Info[Index].Position = glm::vec4(TransformComponent.GetPosition(), 0.0f);
+		Info[Index].Position = glm::vec4(WorldPosition, LightComponent.GetRange());
 		Info[Index].Color = glm::vec4(LightComponent.GetColor() * LightComponent.GetIntensity(), 0.0f);
 
 		Index++;
