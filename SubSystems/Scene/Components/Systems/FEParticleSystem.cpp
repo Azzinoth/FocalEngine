@@ -1,5 +1,6 @@
 #include "FEParticleSystem.h"
 #include "../../Renderer/FERenderer.h"
+#include "../../Core/FENoise.h"
 #include "../../Core/FERandom.h"
 #include <bit>
 using namespace FocalEngine;
@@ -263,6 +264,10 @@ void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter&
 	const float VelocityMultiplierAtEndOfUpdate = std::exp(-DragInUpdate);
 	const float AverageVelocityMultiplier = DragInUpdate != 0.0f ? -std::expm1(-DragInUpdate) / DragInUpdate : 1.0f;
 
+	// Noise of an emitter in local space moves with the entity, so a flame that is carried looks like one that stands still.
+	const glm::vec3 NoiseOrigin = Emitter.bLocalSpace ? glm::vec3(EmitterWorldMatrix[3]) : glm::vec3(0.0f);
+	const float NoiseScroll = static_cast<float>(PlaybackTimeBeforeUpdate * Emitter.NoiseScrollSpeed);
+
 	size_t i = 0;
 	while (i < Pool.AliveCount)
 	{
@@ -273,7 +278,11 @@ void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter&
 			continue;
 		}
 
-		Pool.Velocities[i] += Emitter.Acceleration * DeltaTime;
+		glm::vec3 Acceleration = Emitter.Acceleration;
+		if (Emitter.NoiseStrength != 0.0f)
+			Acceleration += FENoise::GetCurlNoise((Pool.Positions[i] - NoiseOrigin) * Emitter.NoiseFrequency + NoiseScroll) * Emitter.NoiseStrength;
+
+		Pool.Velocities[i] += Acceleration * DeltaTime;
 		Pool.Positions[i] += Pool.Velocities[i] * AverageVelocityMultiplier * DeltaTime;
 		Pool.Velocities[i] *= VelocityMultiplierAtEndOfUpdate;
 		i++;

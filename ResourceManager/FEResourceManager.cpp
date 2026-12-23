@@ -6899,6 +6899,9 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["Acceleration"]["Y"] = Emitter->Acceleration.y;
 		EmitterData["Acceleration"]["Z"] = Emitter->Acceleration.z;
 		EmitterData["Drag"] = Emitter->Drag;
+		EmitterData["NoiseStrength"] = Emitter->NoiseStrength;
+		EmitterData["NoiseFrequency"] = Emitter->NoiseFrequency;
+		EmitterData["NoiseScrollSpeed"] = Emitter->NoiseScrollSpeed;
 		EmitterData["ColorOverLifetime"] = Emitter->ColorOverLifetime.ToJson();
 		EmitterData["SizeOverLifetime"] = Emitter->SizeOverLifetime.ToJson();
 		EmitterData["TextureID"] = UNIQUE_ID.ToString(Emitter->TextureID);
@@ -7026,6 +7029,15 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("Drag"))
 			NewEmitter.Drag = EmitterData["Drag"].asFloat();
+
+		if (EmitterData.isMember("NoiseStrength"))
+			NewEmitter.NoiseStrength = EmitterData["NoiseStrength"].asFloat();
+
+		if (EmitterData.isMember("NoiseFrequency"))
+			NewEmitter.NoiseFrequency = EmitterData["NoiseFrequency"].asFloat();
+
+		if (EmitterData.isMember("NoiseScrollSpeed"))
+			NewEmitter.NoiseScrollSpeed = EmitterData["NoiseScrollSpeed"].asFloat();
 
 		if (EmitterData.isMember("ColorOverLifetime"))
 			NewEmitter.ColorOverLifetime.FromJson(EmitterData["ColorOverLifetime"]);

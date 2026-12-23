@@ -65,6 +65,12 @@ namespace FocalEngine
 		glm::vec4 RandomStartColorTo = glm::vec4(1.0f, 0.61f, 0.72f, 1.0f);
 		glm::vec3 Acceleration = glm::vec3(0.0f, -9.81f, 0.0f);
 		float Drag = 0.0f;
+		// Average acceleration by noise, 0 turns the noise off.
+		float NoiseStrength = 0.0f;
+		// Swirls of noise per meter.
+		float NoiseFrequency = 1.0f;
+		// With 0 noise does not change with time.
+		float NoiseScrollSpeed = 0.5f;
 		FEGradient ColorOverLifetime;
 		FECurve SizeOverLifetime = FECurve(1.0f);
 		FEUUID TextureID;

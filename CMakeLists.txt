@@ -269,6 +269,7 @@ file(GLOB Core_SRC
 	"Core/FEEasing.h"
 	"Core/FEGradient.cpp"
 	"Core/FEGradient.h"
+	"Core/FENoise.h"
 	"Core/FEObject.cpp"
 	"Core/FEObject.h"
 	"Core/FERandom.h"
