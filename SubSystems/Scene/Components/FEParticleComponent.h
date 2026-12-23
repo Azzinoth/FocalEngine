@@ -66,6 +66,7 @@ namespace FocalEngine
 		glm::vec3 LastEntityPosition = glm::vec3(0.0f);
 		glm::quat LastEntityRotation = glm::quat(1.0f, glm::vec3(0.0f));
 		double PlaybackTime = 0.0;
+		uint32_t PlayCount = 0;
 		float PlaybackSpeed = 1.0f;
 		bool bEmitting = true;
 		bool bPlayOnStart = true;

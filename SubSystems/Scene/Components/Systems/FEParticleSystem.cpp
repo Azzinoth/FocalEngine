@@ -179,6 +179,14 @@ static void MoveParticlesWithEntity(FEParticlePool& Pool, const glm::vec3& OldPo
 	}
 }
 
+// Entities with the same effect, emitters of one effect and restarts get different particles.
+static uint32_t GetFirstSeed(const FEUUID& EntityID, const FEUUID& EmitterID, const uint32_t PlayCount)
+{
+	const uint32_t EntityHash = static_cast<uint32_t>(std::hash<FEUUID>{}(EntityID));
+	const uint32_t EmitterHash = static_cast<uint32_t>(std::hash<FEUUID>{}(EmitterID));
+	return FERandom::HashNumber(FERandom::HashNumber(EntityHash + PlayCount) + EmitterHash);
+}
+
 void FEParticleSystem::IndividualUpdate(FEEntity* Entity, const float DeltaTime)
 {
 	FEParticleComponent& ParticleComponent = Entity->GetComponent<FEParticleComponent>();
@@ -209,6 +217,9 @@ void FEParticleSystem::IndividualUpdate(FEEntity* Entity, const float DeltaTime)
 	for (size_t i = 0; i < ParticleEffect->GetEmitterCount(); i++)
 	{
 		FEParticleEmitter* Emitter = ParticleEffect->GetEmitter(i);
+		if (ParticleComponent.EmitterPools.find(Emitter->ID) == ParticleComponent.EmitterPools.end())
+			ParticleComponent.EmitterPools[Emitter->ID].NextSeed = GetFirstSeed(Entity->GetID(), Emitter->ID, ParticleComponent.PlayCount);
+
 		FEParticlePool& Pool = ParticleComponent.EmitterPools[Emitter->ID];
 		if (Emitter->bLocalSpace)
 			MoveParticlesWithEntity(Pool, ParticleComponent.LastEntityPosition, ParticleComponent.LastEntityRotation, EntityPosition, EntityRotation);
