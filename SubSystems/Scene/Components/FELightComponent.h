@@ -22,18 +22,18 @@ namespace FocalEngine
 
 	struct FEDirectionalLightShaderInfo
 	{
-		glm::vec4 Position;
-		glm::vec4 Color;
-		glm::vec4 Direction;
-		glm::mat4 CSM0;
-		glm::mat4 CSM1;
-		glm::mat4 CSM2;
-		glm::mat4 CSM3;
-		glm::vec4 CSMSizes;
-		int ActiveCascades;
-		float BiasFixed;
-		float BiasVariableIntensity;
-		float Intensity;
+		glm::vec4 Position = glm::vec4(0.0f);
+		glm::vec4 Color = glm::vec4(0.0f);
+		glm::vec4 Direction = glm::vec4(0.0f, -1.0f, 0.0f, 0.0f);
+		glm::mat4 CSM0 = glm::mat4(1.0f);
+		glm::mat4 CSM1 = glm::mat4(1.0f);
+		glm::mat4 CSM2 = glm::mat4(1.0f);
+		glm::mat4 CSM3 = glm::mat4(1.0f);
+		glm::vec4 CSMSizes = glm::vec4(0.0f);
+		int ActiveCascades = 0;
+		float BiasFixed = 0.0f;
+		float BiasVariableIntensity = 0.0f;
+		float Intensity = 0.0f;
 	};
 
 	struct FECascadeData

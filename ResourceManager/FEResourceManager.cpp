@@ -775,10 +775,12 @@ FETexture* FEResourceManager::LoadFETextureInternal(char* FileData, std::string 
 		}
 	}
 
-	// These filter/mipmap parameters apply to 2D textures only, a 3D texture already set its own above.
+	// These filter/wrap/mipmap parameters apply to 2D textures only, a 3D texture already set its own above.
 	if (NewTexture->Type != FE_TEXTURE_TYPE::FE_TEXTURE_3D)
 	{
 		NewTexture->SetFilterType(LoadedFilter);
+		NewTexture->SetUWrapType(LoadedUWrap);
+		NewTexture->SetVWrapType(LoadedVWrap);
 		if (bMipmapsLoadedFromFile)
 		{
 			NewTexture->bMipmappingEnabled = true;

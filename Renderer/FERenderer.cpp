@@ -377,6 +377,9 @@ void FERenderer::LoadUniformBlocks(FEScene* CurrentScene)
 		FEEntity* LightEntity = CurrentScene->GetEntity(LightsIDList[i]);
 		FETransformComponent& TransformComponent = LightEntity->GetComponent<FETransformComponent>();
 		FELightComponent& LightComponent = LightEntity->GetComponent<FELightComponent>();
+		if (!LightComponent.IsLightEnabled())
+			continue;
+
 		const glm::vec3 WorldPosition = glm::vec3(TransformComponent.GetWorldMatrix()[3]);
 
 		if (LightComponent.GetType() == FE_DIRECTIONAL_LIGHT)
@@ -917,7 +920,7 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 		FETransformComponent& TransformComponent = LightEntity->GetComponent<FETransformComponent>();
 		FELightComponent& LightComponent = LightEntity->GetComponent<FELightComponent>();
 
-		if (LightComponent.GetType() != FE_DIRECTIONAL_LIGHT)
+		if (LightComponent.GetType() != FE_DIRECTIONAL_LIGHT || !LightComponent.IsLightEnabled())
 			continue;
 
 		if (LightComponent.IsCastShadows())
@@ -962,7 +965,7 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 		FETransformComponent& TransformComponent = LightEntity->GetComponent<FETransformComponent>();
 		FELightComponent& LightComponent = LightEntity->GetComponent<FELightComponent>();
 
-		if (LightComponent.GetType() != FE_DIRECTIONAL_LIGHT)
+		if (LightComponent.GetType() != FE_DIRECTIONAL_LIGHT || !LightComponent.IsLightEnabled())
 			continue;
 
 		if (LightComponent.IsCastShadows())
