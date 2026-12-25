@@ -1499,6 +1499,7 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 		if (!Effect.bActive)
 			continue;
 
+		FETexture* ImageBeforeEffect = PreviousStageTexture;
 		for (size_t j = 0; j < Effect.Stages.size(); j++)
 		{
 			Effect.Stages[j]->Shader->Start();
@@ -1527,6 +1528,11 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 				else if (Effect.Stages[j]->InTextureSource[k] == FE_POST_PROCESS_SCENE_DEPTH)
 				{
 					Effect.Stages[j]->InTexture[k] = CurrentCameraRenderingData->SceneToTextureFB->GetDepthAttachment();
+					Effect.Stages[j]->InTexture[k]->Bind(static_cast<int>(k));
+				}
+				else if (Effect.Stages[j]->InTextureSource[k] == FE_POST_PROCESS_IMAGE_BEFORE_EFFECT)
+				{
+					Effect.Stages[j]->InTexture[k] = ImageBeforeEffect;
 					Effect.Stages[j]->InTexture[k]->Bind(static_cast<int>(k));
 				}
 				else if (Effect.Stages[j]->InTextureSource[k] == FE_POST_PROCESS_OWN_TEXTURE)
