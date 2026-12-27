@@ -76,11 +76,11 @@ namespace FocalEngine
 		glm::vec4 RandomStartColorTo = glm::vec4(1.0f, 0.61f, 0.72f, 1.0f);
 		glm::vec3 Acceleration = glm::vec3(0.0f, -9.81f, 0.0f);
 		float Drag = 0.0f;
-		// Average acceleration by one layer of noise, 0 turns the noise off.
+		// Average acceleration by one octave of noise, 0 turns the noise off.
 		float NoiseStrength = 0.0f;
 		FEParticleNoiseType NoiseType = FEParticleNoiseType::Swirl;
-		// Each next layer has the same strength and swirls of half the size, Jitter does not use it.
-		int NoiseLayers = 1;
+		// Each next octave has the same strength and swirls of half the size, Jitter does not use it.
+		int NoiseOctaves = 1;
 		// Swirls of noise per meter, for Jitter it is changes of direction per second.
 		float NoiseFrequency = 1.0f;
 		// With 0 noise does not change with time, Jitter does not use it.

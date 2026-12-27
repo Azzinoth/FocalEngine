@@ -270,29 +270,29 @@ static glm::vec3 GetNoiseAcceleration(const FEParticleEmitter& Emitter, const gl
 	if (Emitter.NoiseType == FEParticleNoiseType::Jitter)
 		return FENoise::GetVectorNoiseOverTime(Seed, Age * Emitter.NoiseFrequency) * Emitter.NoiseStrength;
 
-	glm::vec3 SumOfLayers = glm::vec3(0.0f);
-	glm::vec3 PositionInLayer = PositionInNoise;
-	for (int i = 0; i < Emitter.NoiseLayers; i++)
+	glm::vec3 SumOfOctaves = glm::vec3(0.0f);
+	glm::vec3 PositionInOctave = PositionInNoise;
+	for (int i = 0; i < Emitter.NoiseOctaves; i++)
 	{
 		switch (Emitter.NoiseType)
 		{
 			case FEParticleNoiseType::FlatSwirl:
-				SumOfLayers += FENoise::GetHorizontalCurlNoise(PositionInLayer);
+				SumOfOctaves += FENoise::GetHorizontalCurlNoise(PositionInOctave);
 				break;
 
 			case FEParticleNoiseType::Drift:
-				SumOfLayers += FENoise::GetVectorNoise(PositionInLayer);
+				SumOfOctaves += FENoise::GetVectorNoise(PositionInOctave);
 				break;
 
 			default:
-				SumOfLayers += FENoise::GetCurlNoise(PositionInLayer);
+				SumOfOctaves += FENoise::GetCurlNoise(PositionInOctave);
 		}
 
-		// Offset is any number that is not whole, with it grids of the layers do not start at the same point.
-		PositionInLayer = PositionInLayer * 2.0f + 17.3f;
+		// Offset is any number that is not whole, with it grids of the octaves do not start at the same point.
+		PositionInOctave = PositionInOctave * 2.0f + 17.3f;
 	}
 
-	return SumOfLayers * Emitter.NoiseStrength;
+	return SumOfOctaves * Emitter.NoiseStrength;
 }
 
 void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix, const float DeltaTime, const double PlaybackTimeBeforeUpdate, const bool bEmitting)

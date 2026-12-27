@@ -6903,7 +6903,7 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["Drag"] = Emitter->Drag;
 		EmitterData["NoiseStrength"] = Emitter->NoiseStrength;
 		EmitterData["NoiseType"] = static_cast<int>(Emitter->NoiseType);
-		EmitterData["NoiseLayers"] = Emitter->NoiseLayers;
+		EmitterData["NoiseOctaves"] = Emitter->NoiseOctaves;
 		EmitterData["NoiseFrequency"] = Emitter->NoiseFrequency;
 		EmitterData["NoiseScrollSpeed"] = Emitter->NoiseScrollSpeed;
 		EmitterData["ColorOverLifetime"] = Emitter->ColorOverLifetime.ToJson();
@@ -7045,8 +7045,8 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 		if (EmitterData.isMember("NoiseType"))
 			NewEmitter.NoiseType = static_cast<FEParticleNoiseType>(EmitterData["NoiseType"].asInt());
 
-		if (EmitterData.isMember("NoiseLayers"))
-			NewEmitter.NoiseLayers = EmitterData["NoiseLayers"].asInt();
+		if (EmitterData.isMember("NoiseOctaves"))
+			NewEmitter.NoiseOctaves = EmitterData["NoiseOctaves"].asInt();
 
 		if (EmitterData.isMember("NoiseFrequency"))
 			NewEmitter.NoiseFrequency = EmitterData["NoiseFrequency"].asFloat();
