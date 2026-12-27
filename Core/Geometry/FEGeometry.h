@@ -26,18 +26,18 @@ namespace FocalEngine
 		glm::dvec3 CreateMouseRayToWorld(const double MouseScreenX, const double MouseScreenY, const glm::dmat4 ViewMatrix, const glm::dmat4 ProjectionMatrix, const glm::ivec2 ViewportPosition, const glm::ivec2 ViewportSize) const;
 		bool RaysIntersection(const glm::vec3& FirstRayOrigin, const glm::vec3& FirstRayDirection, const glm::vec3& SecondRayOrigin, const glm::vec3& SecondRayDirection, float& FirstRayParametricIntersection, float& SecondRayParametricIntersection) const;
 
-		bool IsRayIntersectingTriangle(glm::vec3 RayOrigin, glm::vec3 RayDirection, std::vector<glm::vec3>& TriangleVertices, float& Distance, glm::vec3* HitPoint = nullptr, float* U = nullptr, float* V = nullptr);
-		bool IsRayIntersectingTriangle(glm::dvec3 RayOrigin, glm::dvec3 RayDirection, std::vector<glm::dvec3>& TriangleVertices, double& Distance, glm::dvec3* HitPoint = nullptr, double* U = nullptr, double* V = nullptr);
+		bool IsRayIntersectingTriangle(glm::vec3 RayOrigin, glm::vec3 RayDirection, std::span<const glm::vec3> TriangleVertices, float& Distance, glm::vec3* HitPoint = nullptr, float* U = nullptr, float* V = nullptr);
+		bool IsRayIntersectingTriangle(glm::dvec3 RayOrigin, glm::dvec3 RayDirection, std::span<const glm::dvec3> TriangleVertices, double& Distance, glm::dvec3* HitPoint = nullptr, double* U = nullptr, double* V = nullptr);
 
-		float CalculateTriangleArea(std::vector<glm::vec3>& TriangleVertices);
-		double CalculateTriangleArea(std::vector<glm::dvec3>& TriangleVertices);
+		float CalculateTriangleArea(std::span<const glm::vec3> TriangleVertices);
+		double CalculateTriangleArea(std::span<const glm::dvec3> TriangleVertices);
 		float CalculateTriangleArea(glm::vec3 PointA, glm::vec3 PointB, glm::vec3 PointC);
 		double CalculateTriangleArea(glm::dvec3 PointA, glm::dvec3 PointB, glm::dvec3 PointC);
 
-		bool IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& TriangleVertices);
-		bool IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& TriangleVertices);
+		bool IsAABBIntersectTriangle(FEAABB& AABB, std::span<const glm::vec3> TriangleVertices);
+		bool IsAABBIntersectTriangle(FEAABB& AABB, std::span<const glm::dvec3> TriangleVertices);
 
-		std::vector<glm::dvec3> GetIntersectionPoints(FEAABB& AABB, std::vector<glm::dvec3>& TriangleVertices);
+		std::vector<glm::dvec3> GetIntersectionPoints(FEAABB& AABB, std::span<const glm::dvec3> TriangleVertices);
 
 		std::vector<FELine> GetAABBEdges(const FEAABB& AABB);
 	private:

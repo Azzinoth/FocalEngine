@@ -208,7 +208,7 @@ bool FEGeometry::RaysIntersection(const glm::vec3& FirstRayOrigin, const glm::ve
 	return true;
 }
 
-bool FEGeometry::IsRayIntersectingTriangle(glm::vec3 RayOrigin, glm::vec3 RayDirection, std::vector<glm::vec3>& TriangleVertices, float& Distance, glm::vec3* HitPoint, float* U, float* V)
+bool FEGeometry::IsRayIntersectingTriangle(glm::vec3 RayOrigin, glm::vec3 RayDirection, std::span<const glm::vec3> TriangleVertices, float& Distance, glm::vec3* HitPoint, float* U, float* V)
 {
 	// Ensure the triangle is defined by exactly three vertices
 	if (TriangleVertices.size() != 3)
@@ -271,7 +271,7 @@ bool FEGeometry::IsRayIntersectingTriangle(glm::vec3 RayOrigin, glm::vec3 RayDir
 	return false; // No valid intersection was found
 }
 
-bool FEGeometry::IsRayIntersectingTriangle(glm::dvec3 RayOrigin, glm::dvec3 RayDirection, std::vector<glm::dvec3>& TriangleVertices, double& Distance, glm::dvec3* HitPoint, double* U, double* V)
+bool FEGeometry::IsRayIntersectingTriangle(glm::dvec3 RayOrigin, glm::dvec3 RayDirection, std::span<const glm::dvec3> TriangleVertices, double& Distance, glm::dvec3* HitPoint, double* U, double* V)
 {
 	// Ensure the triangle is defined by exactly three vertices
 	if (TriangleVertices.size() != 3)
@@ -335,12 +335,12 @@ bool FEGeometry::IsRayIntersectingTriangle(glm::dvec3 RayOrigin, glm::dvec3 RayD
 	return false; // No valid intersection was found
 }
 
-float FEGeometry::CalculateTriangleArea(std::vector<glm::vec3>& TriangleVertices)
+float FEGeometry::CalculateTriangleArea(std::span<const glm::vec3> TriangleVertices)
 {
 	return CalculateTriangleArea(TriangleVertices[0], TriangleVertices[1], TriangleVertices[2]);
 }
 
-double FEGeometry::CalculateTriangleArea(std::vector<glm::dvec3>& TriangleVertices)
+double FEGeometry::CalculateTriangleArea(std::span<const glm::dvec3> TriangleVertices)
 {
 	return CalculateTriangleArea(TriangleVertices[0], TriangleVertices[1], TriangleVertices[2]);
 }
@@ -385,7 +385,7 @@ double FEGeometry::CalculateTriangleArea(glm::dvec3 PointA, glm::dvec3 PointB, g
 	return 0.5 * sqrt(CrossProductZ * CrossProductZ + CrossProductY * CrossProductY + CrossProductX * CrossProductX);
 }
 
-bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& TriangleVertices)
+bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::span<const glm::vec3> TriangleVertices)
 {
 	// Check if any of the triangle's vertices are inside the AABB, providing an early exit if true.
 	if (AABB.ContainsPoint(TriangleVertices[0]) ||
@@ -491,7 +491,7 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::vec3>& T
 	return false;
 }
 
-bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& TriangleVertices)
+bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::span<const glm::dvec3> TriangleVertices)
 {
 	// Check if any of the triangle's vertices are inside the AABB, providing an early exit if true.
 	if (AABB.ContainsPoint(TriangleVertices[0]) ||
@@ -597,7 +597,7 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::vector<glm::dvec3>& 
 	return false;
 }
 
-std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::vector<glm::dvec3>& TriangleVertices)
+std::vector<glm::dvec3> FEGeometry::GetIntersectionPoints(FEAABB& AABB, std::span<const glm::dvec3> TriangleVertices)
 {
 	std::vector<glm::dvec3> Result;
 
