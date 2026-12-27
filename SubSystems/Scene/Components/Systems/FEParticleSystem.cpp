@@ -265,6 +265,36 @@ static size_t GetCountOfBurstRepeats(const FEParticleBurst& Burst, const FEParti
 	return static_cast<size_t>(std::max(CycleAfterLast - FirstCycle, 0.0));
 }
 
+static glm::vec3 GetNoiseAcceleration(const FEParticleEmitter& Emitter, const glm::vec3& PositionInNoise, const uint32_t Seed, const float Age)
+{
+	if (Emitter.NoiseType == FEParticleNoiseType::Jitter)
+		return FENoise::GetVectorNoiseOverTime(Seed, Age * Emitter.NoiseFrequency) * Emitter.NoiseStrength;
+
+	glm::vec3 SumOfLayers = glm::vec3(0.0f);
+	glm::vec3 PositionInLayer = PositionInNoise;
+	for (int i = 0; i < Emitter.NoiseLayers; i++)
+	{
+		switch (Emitter.NoiseType)
+		{
+			case FEParticleNoiseType::FlatSwirl:
+				SumOfLayers += FENoise::GetHorizontalCurlNoise(PositionInLayer);
+				break;
+
+			case FEParticleNoiseType::Drift:
+				SumOfLayers += FENoise::GetVectorNoise(PositionInLayer);
+				break;
+
+			default:
+				SumOfLayers += FENoise::GetCurlNoise(PositionInLayer);
+		}
+
+		// Offset is any number that is not whole, with it grids of the layers do not start at the same point.
+		PositionInLayer = PositionInLayer * 2.0f + 17.3f;
+	}
+
+	return SumOfLayers * Emitter.NoiseStrength;
+}
+
 void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& EmitterWorldMatrix, const float DeltaTime, const double PlaybackTimeBeforeUpdate, const bool bEmitting)
 {
 	if (Pool.GetCapacity() != Emitter.MaxParticleCount)
@@ -291,7 +321,7 @@ void FEParticleSystem::UpdatePool(FEParticlePool& Pool, const FEParticleEmitter&
 
 		glm::vec3 Acceleration = Emitter.Acceleration;
 		if (Emitter.NoiseStrength != 0.0f)
-			Acceleration += FENoise::GetCurlNoise((Pool.Positions[i] - NoiseOrigin) * Emitter.NoiseFrequency + NoiseScroll) * Emitter.NoiseStrength;
+			Acceleration += GetNoiseAcceleration(Emitter, (Pool.Positions[i] - NoiseOrigin) * Emitter.NoiseFrequency + NoiseScroll, Pool.Seeds[i], Pool.Ages[i]);
 
 		Pool.Velocities[i] += Acceleration * DeltaTime;
 		Pool.Positions[i] += Pool.Velocities[i] * AverageVelocityMultiplier * DeltaTime;
@@ -355,6 +385,7 @@ void FEParticleSystem::Render(FEEntity* Entity, FEEntity* Camera, FETexture* Sce
 	if (ParticleEffect == nullptr)
 		return;
 
+	const glm::quat EntityRotation = Entity->GetComponent<FETransformComponent>().GetQuaternion(FE_WORLD_SPACE);
 	FECameraComponent& CameraComponent = Camera->GetComponent<FECameraComponent>();
 	ParticleShader->Start();
 	ParticleShader->UpdateUniformData("FEViewMatrix", CameraComponent.GetViewMatrix());
@@ -374,7 +405,7 @@ void FEParticleSystem::Render(FEEntity* Entity, FEEntity* Camera, FETexture* Sce
 		if (PoolIterator == ParticleComponent.EmitterPools.end() || PoolIterator->second.AliveCount == 0)
 			continue;
 
-		RenderPool(PoolIterator->second, *Emitter, CameraComponent.GetViewMatrix(), SceneDepthTexture != nullptr);
+		RenderPool(PoolIterator->second, *Emitter, EntityRotation, CameraComponent.GetViewMatrix(), SceneDepthTexture != nullptr);
 	}
 	FE_GL_ERROR(glBindVertexArray(0));
 
@@ -407,7 +438,7 @@ static float GetFlipbookFrame(const FEParticleEmitter& Emitter, const uint32_t S
 	return Emitter.bBlendFlipbookFrames ? Frame : std::floor(Frame);
 }
 
-void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::mat4& ViewMatrix, const bool bSceneDepthIsAvailable)
+void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEmitter& Emitter, const glm::quat& EntityRotation, const glm::mat4& ViewMatrix, const bool bSceneDepthIsAvailable)
 {
 	// Translucent and PremultipliedAlpha look right only when far particles are drawn first, other modes look the same in any order.
 	const bool bFarParticlesAreDrawnFirst = Emitter.BlendMode == FEBlendMode::Translucent || Emitter.BlendMode == FEBlendMode::PremultipliedAlpha;
@@ -453,6 +484,16 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	FE_GL_ERROR(glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(Pool.AliveCount * sizeof(FEParticleInstanceData)), InstanceData.data(), GL_STREAM_DRAW));
 	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
 
+	// Quad that faces the camera lies in the plane of the screen.
+	glm::vec3 QuadRightInView = glm::vec3(1.0f, 0.0f, 0.0f);
+	glm::vec3 QuadUpInView = glm::vec3(0.0f, 1.0f, 0.0f);
+	if (!Emitter.bFaceCamera && Emitter.StretchBySpeed == 0.0f)
+	{
+		GetPerpendicularDirections(GetDirectionOrUp(Emitter.FacingDirection), QuadRightInView, QuadUpInView);
+		QuadRightInView = glm::mat3(ViewMatrix) * (EntityRotation * QuadRightInView);
+		QuadUpInView = glm::mat3(ViewMatrix) * (EntityRotation * QuadUpInView);
+	}
+
 	// Texture that was deleted is not found, particles are drawn without it.
 	FETexture* Texture = RESOURCE_MANAGER.GetTexture(Emitter.TextureID);
 	ParticleShader->UpdateUniformData("HasTexture", Texture != nullptr ? 1 : 0);
@@ -460,6 +501,8 @@ void FEParticleSystem::RenderPool(const FEParticlePool& Pool, const FEParticleEm
 	ParticleShader->UpdateUniformData("FlipbookRows", Emitter.FlipbookRows);
 	ParticleShader->UpdateUniformData("FlipbookFrameCount", Emitter.GetFlipbookFrameCount());
 	ParticleShader->UpdateUniformData("StretchBySpeed", Emitter.StretchBySpeed);
+	ParticleShader->UpdateUniformData("QuadRightInView", QuadRightInView);
+	ParticleShader->UpdateUniformData("QuadUpInView", QuadUpInView);
 	ParticleShader->UpdateUniformData("BlendMode", static_cast<int>(Emitter.BlendMode));
 	ParticleShader->UpdateUniformData("FadeDistanceToSceneGeometry", bSceneDepthIsAvailable ? Emitter.FadeDistanceToSceneGeometry : 0.0f);
 	ParticleShader->UpdateUniformData("FadeDistanceToCamera", Emitter.FadeDistanceToCamera);

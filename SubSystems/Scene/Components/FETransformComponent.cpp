@@ -232,6 +232,7 @@ void FETransformComponent::RotateAroundAxis(const glm::vec3& Axis, const float& 
 												  FinalAxis.z * sin(RotationAmount * ANGLE_TORADIANS_COF / 2));
 
 	RotationQuaternion = LocalRotationQuaternion * RotationQuaternion;
+	RotationAngles = glm::eulerAngles(RotationQuaternion) * RADIANS_TOANGLE_COF;
 	Update();
 }
 

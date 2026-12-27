@@ -11,6 +11,8 @@ uniform int FlipbookColumns;
 uniform int FlipbookRows;
 uniform int FlipbookFrameCount;
 uniform float StretchBySpeed;
+uniform vec3 QuadRightInView;
+uniform vec3 QuadUpInView;
 
 out vec2 CornerInQuad;
 out vec2 UV;
@@ -34,7 +36,6 @@ void main(void)
 	PartOfNextFrame = fract(FlipbookFrame);
 	ParticleColor = Color;
 
-	// Quad is built in view space, so it always faces the camera.
 	vec4 PositionInView = FEViewMatrix * vec4(PositionAndSize.xyz, 1.0);
 	vec2 UpDirection = vec2(-sin(Rotation), cos(Rotation));
 	if (StretchBySpeed > 0.0)
@@ -47,6 +48,7 @@ void main(void)
 	}
 
 	vec2 RightDirection = vec2(UpDirection.y, -UpDirection.x);
-	PositionInView.xy += (RightDirection * QuadCorner.x + UpDirection * QuadCorner.y) * PositionAndSize.w * 0.5;
+	vec2 OffsetInQuad = (RightDirection * QuadCorner.x + UpDirection * QuadCorner.y) * PositionAndSize.w * 0.5;
+	PositionInView.xyz += QuadRightInView * OffsetInQuad.x + QuadUpInView * OffsetInQuad.y;
 	gl_Position = FEProjectionMatrix * PositionInView;
 }

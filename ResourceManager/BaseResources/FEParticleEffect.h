@@ -20,6 +20,17 @@ namespace FocalEngine
 		Loop
 	};
 
+	enum class FEParticleNoiseType
+	{
+		Swirl,
+		// Swirls that lie flat, they do not move particles up or down.
+		FlatSwirl,
+		// Particles gather in streams.
+		Drift,
+		// Each particle shakes on its own.
+		Jitter
+	};
+
 	struct FEParticleBurst
 	{
 		// Seconds from the start of a cycle of the emitter, a burst with a time that is not less than Duration of the emitter never happens.
@@ -65,11 +76,14 @@ namespace FocalEngine
 		glm::vec4 RandomStartColorTo = glm::vec4(1.0f, 0.61f, 0.72f, 1.0f);
 		glm::vec3 Acceleration = glm::vec3(0.0f, -9.81f, 0.0f);
 		float Drag = 0.0f;
-		// Average acceleration by noise, 0 turns the noise off.
+		// Average acceleration by one layer of noise, 0 turns the noise off.
 		float NoiseStrength = 0.0f;
-		// Swirls of noise per meter.
+		FEParticleNoiseType NoiseType = FEParticleNoiseType::Swirl;
+		// Each next layer has the same strength and swirls of half the size, Jitter does not use it.
+		int NoiseLayers = 1;
+		// Swirls of noise per meter, for Jitter it is changes of direction per second.
 		float NoiseFrequency = 1.0f;
-		// With 0 noise does not change with time.
+		// With 0 noise does not change with time, Jitter does not use it.
 		float NoiseScrollSpeed = 0.5f;
 		FEGradient ColorOverLifetime;
 		FECurve SizeOverLifetime = FECurve(1.0f);
@@ -88,6 +102,9 @@ namespace FocalEngine
 		// Particles that are closer to the camera than this distance fade out, 0 turns the fade off.
 		float FadeDistanceToCamera = 0.0f;
 		float StretchBySpeed = 0.0f;
+		bool bFaceCamera = true;
+		// Direction in which pictures rotated if they do not face the camera, relative to the entity.
+		glm::vec3 FacingDirection = glm::vec3(0.0f, 0.0f, 1.0f);
 
 		int GetFlipbookFrameCount() const;
 	};

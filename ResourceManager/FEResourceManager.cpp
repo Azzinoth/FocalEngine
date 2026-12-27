@@ -6902,6 +6902,8 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["Acceleration"]["Z"] = Emitter->Acceleration.z;
 		EmitterData["Drag"] = Emitter->Drag;
 		EmitterData["NoiseStrength"] = Emitter->NoiseStrength;
+		EmitterData["NoiseType"] = static_cast<int>(Emitter->NoiseType);
+		EmitterData["NoiseLayers"] = Emitter->NoiseLayers;
 		EmitterData["NoiseFrequency"] = Emitter->NoiseFrequency;
 		EmitterData["NoiseScrollSpeed"] = Emitter->NoiseScrollSpeed;
 		EmitterData["ColorOverLifetime"] = Emitter->ColorOverLifetime.ToJson();
@@ -6917,6 +6919,10 @@ Json::Value FEResourceManager::SaveParticleEffectToJSON(FEParticleEffect* Partic
 		EmitterData["FadeDistanceToSceneGeometry"] = Emitter->FadeDistanceToSceneGeometry;
 		EmitterData["FadeDistanceToCamera"] = Emitter->FadeDistanceToCamera;
 		EmitterData["StretchBySpeed"] = Emitter->StretchBySpeed;
+		EmitterData["FaceCamera"] = Emitter->bFaceCamera;
+		EmitterData["FacingDirection"]["X"] = Emitter->FacingDirection.x;
+		EmitterData["FacingDirection"]["Y"] = Emitter->FacingDirection.y;
+		EmitterData["FacingDirection"]["Z"] = Emitter->FacingDirection.z;
 
 		EmittersData.append(EmitterData);
 	}
@@ -7036,6 +7042,12 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 		if (EmitterData.isMember("NoiseStrength"))
 			NewEmitter.NoiseStrength = EmitterData["NoiseStrength"].asFloat();
 
+		if (EmitterData.isMember("NoiseType"))
+			NewEmitter.NoiseType = static_cast<FEParticleNoiseType>(EmitterData["NoiseType"].asInt());
+
+		if (EmitterData.isMember("NoiseLayers"))
+			NewEmitter.NoiseLayers = EmitterData["NoiseLayers"].asInt();
+
 		if (EmitterData.isMember("NoiseFrequency"))
 			NewEmitter.NoiseFrequency = EmitterData["NoiseFrequency"].asFloat();
 
@@ -7080,6 +7092,12 @@ FEParticleEffect* FEResourceManager::LoadParticleEffectFromJSON(const Json::Valu
 
 		if (EmitterData.isMember("StretchBySpeed"))
 			NewEmitter.StretchBySpeed = EmitterData["StretchBySpeed"].asFloat();
+
+		if (EmitterData.isMember("FaceCamera"))
+			NewEmitter.bFaceCamera = EmitterData["FaceCamera"].asBool();
+
+		if (EmitterData.isMember("FacingDirection"))
+			NewEmitter.FacingDirection = glm::vec3(EmitterData["FacingDirection"]["X"].asFloat(), EmitterData["FacingDirection"]["Y"].asFloat(), EmitterData["FacingDirection"]["Z"].asFloat());
 
 		NewParticleEffect->AddEmitter(NewEmitter);
 	}
