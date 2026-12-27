@@ -494,15 +494,6 @@ void FEObjLoader::ReadFile(const char* FileName)
 
 void FEObjLoader::CalculateNormals(FERawOBJData* Data)
 {
-	std::vector<glm::dvec3> TrianglePoints;
-	TrianglePoints.resize(3);
-
-	std::vector<int> Indices;
-	for (size_t i = 0; i < Data->FInd.size(); i++)
-	{
-		Indices.push_back(Data->FInd[i]);
-	}
-
 	if (bUseDoublePrecisionForReadingCoordinates)
 	{
 		GEOMETRY.CalculateNormals(Data->FInd, Data->DVerC, Data->FNorC);
@@ -521,12 +512,6 @@ void FEObjLoader::CalculateNormals(FERawOBJData* Data)
 
 void FEObjLoader::CalculateTangents(FERawOBJData* Data)
 {
-	std::vector<int> Indices;
-	for (size_t i = 0; i < Data->FInd.size(); i++)
-	{
-		Indices.push_back(Data->FInd[i]);
-	}
-
 	if (bUseDoublePrecisionForReadingCoordinates)
 	{
 		GEOMETRY.CalculateTangents(Data->FInd, Data->DVerC, Data->FTexC, Data->FNorC, Data->FTanC);
@@ -637,6 +622,18 @@ void FEObjLoader::NormalizeVertexPositionsDoublePrecision(FERawOBJData* Data)
 	LastAppliedShift = ShiftToApply;
 }
 
+void FEObjLoader::FillMaterialIDs(FERawOBJData* Data)
+{
+	Data->MaterialIDs.resize(Data->RawVertexCoordinates.size());
+	for (size_t i = 0; i < Data->MaterialRecords.size(); i++)
+	{
+		const int FirstVertex = std::max(0, static_cast<int>(Data->MaterialRecords[i].MinVertexIndex - 1));
+		const int EndVertex = std::min(static_cast<int>(Data->MaterialIDs.size()), static_cast<int>(Data->MaterialRecords[i].MaxVertexIndex));
+		for (int j = FirstVertex; j < EndVertex; j++)
+			Data->MaterialIDs[j] = static_cast<float>(i);
+	}
+}
+
 void FEObjLoader::ProcessRawData(FERawOBJData* Data)
 {
 	if (bForcePositionNormalization)
@@ -735,7 +732,8 @@ void FEObjLoader::ProcessRawData(FERawOBJData* Data)
 		Data->FNorC.resize(Data->RawVertexCoordinates.size() * 3);
 		Data->FTanC.resize(Data->RawVertexCoordinates.size() * 3);
 		Data->FInd.resize(0);
-		Data->MaterialIDs.resize(Data->RawVertexCoordinates.size());
+		Data->FInd.reserve(Data->RawIndices.size() / 3);
+		FillMaterialIDs(Data);
 
 		for (size_t i = 0; i < Data->RawIndices.size(); i += 3)
 		{
@@ -758,15 +756,6 @@ void FEObjLoader::ProcessRawData(FERawOBJData* Data)
 			Data->FVerC[ShiftInVertexCoordinates + 1] = Data->RawVertexCoordinates[VIndex][1];
 			Data->FVerC[ShiftInVertexCoordinates + 2] = Data->RawVertexCoordinates[VIndex][2];
 
-			// saving material ID in vertex attribute array
-			for (size_t j = 0; j < Data->MaterialRecords.size(); j++)
-			{
-				if (VIndex >= static_cast<int>(Data->MaterialRecords[j].MinVertexIndex - 1) && VIndex <= static_cast<int>(Data->MaterialRecords[j].MaxVertexIndex - 1))
-				{
-					Data->MaterialIDs[VIndex] = static_cast<float>(j);
-				}
-			}
-
 			Data->FTexC[ShiftInTextureCoordinates] = Data->RawTextureCoordinates[TIndex][0];
 			Data->FTexC[ShiftInTextureCoordinates + 1] = 1 - Data->RawTextureCoordinates[TIndex][1];
 
@@ -784,8 +773,6 @@ void FEObjLoader::ProcessRawData(FERawOBJData* Data)
 				Data->MaterialIDs[DoubledVertexMaterialIndices[j].first - 1] = DoubledVertexMaterialIndices[j].second;
 			}
 		}
-
-		CalculateTangents(Data);
 	}
 	else if (bHaveTextureCoord && !bHaveNormalCoord)
 	{
@@ -796,7 +783,8 @@ void FEObjLoader::ProcessRawData(FERawOBJData* Data)
 		Data->FNorC.resize(Data->RawVertexCoordinates.size() * 3);
 		Data->FTanC.resize(Data->RawVertexCoordinates.size() * 3);
 		Data->FInd.resize(0);
-		Data->MaterialIDs.resize(Data->RawVertexCoordinates.size());
+		Data->FInd.reserve(Data->RawIndices.size() / 2);
+		FillMaterialIDs(Data);
 
 		for (size_t i = 0; i < Data->RawIndices.size(); i+=2)
 		{
@@ -818,23 +806,11 @@ void FEObjLoader::ProcessRawData(FERawOBJData* Data)
 			Data->FVerC[ShiftInVertexCoordinates + 1] = Data->RawVertexCoordinates[VIndex][1];
 			Data->FVerC[ShiftInVertexCoordinates + 2] = Data->RawVertexCoordinates[VIndex][2];
 
-			// Saving material ID in vertex attribute array.
-			for (size_t i = 0; i < Data->MaterialRecords.size(); i++)
-			{
-				if (VIndex >= int(Data->MaterialRecords[i].MinVertexIndex - 1) && VIndex <= int(Data->MaterialRecords[i].MaxVertexIndex - 1))
-				{
-					Data->MaterialIDs[VIndex] = float(i);
-				}
-			}
-
 			Data->FTexC[ShiftInTextureCoordinates] = Data->RawTextureCoordinates[TIndex][0];
 			Data->FTexC[ShiftInTextureCoordinates + 1] = 1 - Data->RawTextureCoordinates[TIndex][1];
 
 			Data->FInd.push_back(VIndex);
 		}
-
-		CalculateNormals(Data);
-		CalculateTangents(Data);
 	}
 	else if (!bHaveTextureCoord && bHaveNormalCoord)
 	{
@@ -845,6 +821,7 @@ void FEObjLoader::ProcessRawData(FERawOBJData* Data)
 		Data->FNorC.resize(Data->RawVertexCoordinates.size() * 3);
 		Data->FTanC.resize(0);
 		Data->FInd.resize(0);
+		Data->FInd.reserve(Data->RawIndices.size() / 2);
 		Data->MaterialIDs.resize(0);
 
 		for (size_t i = 0; i < Data->RawIndices.size(); i += 2)
@@ -882,6 +859,7 @@ void FEObjLoader::ProcessRawData(FERawOBJData* Data)
 		Data->FNorC.resize(0);
 		Data->FTanC.resize(0);
 		Data->FInd.resize(0);
+		Data->FInd.reserve(Data->RawIndices.size());
 		Data->MaterialIDs.resize(0);
 
 		for (size_t i = 0; i < Data->RawIndices.size(); i++)
@@ -906,7 +884,6 @@ void FEObjLoader::ProcessRawData(FERawOBJData* Data)
 		}
 
 		Data->FNorC.resize(Data->RawVertexCoordinates.size() * 3);
-		CalculateNormals(Data);
 	}
 
 	if (bHaveColors)
@@ -925,6 +902,14 @@ void FEObjLoader::ProcessRawData(FERawOBJData* Data)
 			Data->FColorsC[ShiftInVertexCoordinates + 2] = Data->RawVertexColors[VIndex][2];
 		}
 	}
+
+	Data->ClearRawData();
+
+	if (!bHaveNormalCoord)
+		CalculateNormals(Data);
+
+	if (bHaveTextureCoord)
+		CalculateTangents(Data);
 }
 
 void FEObjLoader::ReadMaterialFile(const char* OriginalOBJFile)

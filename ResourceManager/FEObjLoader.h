@@ -126,6 +126,7 @@ namespace FocalEngine
 		void ReadLine(const char* LineBegin, const char* LineEnd, FERawOBJData* Data, TextReadingState& State);
 		void ReadLines(const char* TextBegin, const char* TextEnd, FERawOBJData* Data, TextReadingState& State);
 		void ReadLinesInSeveralThreads(const char* TextBegin, const char* TextEnd, FERawOBJData* Data, TextReadingState& State);
+		void FillMaterialIDs(FERawOBJData* Data);
 		void ProcessRawData(FERawOBJData* Data);
 
 		void CalculateNormals(FERawOBJData* Data);

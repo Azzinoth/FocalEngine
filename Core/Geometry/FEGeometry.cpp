@@ -1,5 +1,6 @@
 #include "FEGeometry.h"
 #include <array>
+#include "../../SubSystems/FEBasicApplication/FEThreadPool.h"
 using namespace FocalEngine;
 
 #ifdef FOCAL_ENGINE_SHARED
@@ -71,54 +72,77 @@ void FEGeometry::CalculateNormals(const std::vector<int>& Indices, const std::ve
 		return glm::dvec3(Vertices[VertexIndex * IndexShift], Vertices[VertexIndex * IndexShift + 1], Vertices[VertexIndex * IndexShift + 2]);
 	};
 
-	// Normal of a vertex is the sum of normals of its triangles, each weighted by the triangle area divided by total area of triangles of that vertex.
-	std::vector<double> TrianglesArea;
-	TrianglesArea.reserve(Indices.size() / 3);
-	std::vector<double> VertexTrianglesAreaSum(Vertices.size() / IndexShift, 0.0);
-	for (size_t i = 0; i < Indices.size(); i += 3)
-	{
-		TrianglesArea.push_back(CalculateTriangleArea(GetVertex(Indices[i]), GetVertex(Indices[i + 1]), GetVertex(Indices[i + 2])));
-		for (size_t j = 0; j < 3; j++)
+	auto RunInThreads = [](const size_t ElementCount, const std::function<void(size_t FirstIndex, size_t EndIndex)>& Func) {
+		const size_t ThreadCount = std::min<size_t>(THREAD_POOL.GetLogicalCoreCount(), std::min<size_t>(8, ElementCount / 20000 + 1));
+		std::vector<FEUUID> ThreadIDs;
+		for (size_t i = 0; i < ThreadCount; i++)
 		{
-			VertexTrianglesAreaSum[Indices[i + j]] += TrianglesArea.back();
-			NormalsToFill[Indices[i + j] * IndexShift] = 0.0f;
-			NormalsToFill[Indices[i + j] * IndexShift + 1] = 0.0f;
-			NormalsToFill[Indices[i + j] * IndexShift + 2] = 0.0f;
+			ThreadIDs.push_back(THREAD_POOL.CreateLightThread());
+			THREAD_POOL.ExecuteLightThread(ThreadIDs.back(), [&Func, ElementCount, ThreadCount, i]() {
+				Func(ElementCount * i / ThreadCount, ElementCount * (i + 1) / ThreadCount);
+			});
 		}
-	}
+
+		for (size_t i = 0; i < ThreadIDs.size(); i++)
+			THREAD_POOL.WaitForLightThread(ThreadIDs[i]);
+
+		for (size_t i = 0; i < ThreadIDs.size(); i++)
+			THREAD_POOL.RemoveLightThread(ThreadIDs[i]);
+	};
 
 	// We assume that there were no normals info read.
-	for (size_t i = 0; i < Indices.size(); i += 3)
-	{
-		const glm::dvec3 Normal = CalculateNormal(GetVertex(Indices[i]), GetVertex(Indices[i + 1]), GetVertex(Indices[i + 2]));
-		for (size_t j = 0; j < 3; j++)
+	std::fill(NormalsToFill.begin(), NormalsToFill.end(), 0.0f);
+
+	std::vector<double> TrianglesArea(Indices.size() / 3);
+	RunInThreads(TrianglesArea.size(), [&](size_t FirstTriangle, size_t EndTriangle) {
+		for (size_t i = FirstTriangle; i < EndTriangle; i++)
+			TrianglesArea[i] = CalculateTriangleArea(GetVertex(Indices[i * 3]), GetVertex(Indices[i * 3 + 1]), GetVertex(Indices[i * 3 + 2]));
+	});
+
+	// Normal of a vertex is the sum of normals of its triangles, each weighted by the triangle area divided by total area of triangles of that vertex.
+	// Each thread goes over all triangles but fills only its own vertices.
+	std::vector<double> VertexTrianglesAreaSum(std::min(Vertices.size(), NormalsToFill.size()) / IndexShift, 0.0);
+	RunInThreads(VertexTrianglesAreaSum.size(), [&](size_t FirstVertex, size_t EndVertex) {
+		auto IsOwnVertex = [&](const int VertexIndex) { return VertexIndex >= FirstVertex && VertexIndex < EndVertex; };
+
+		for (size_t i = 0; i < Indices.size(); i++)
 		{
-			const int VertexIndex = Indices[i + j];
-			glm::vec3 VertexNormal = glm::vec3(NormalsToFill[VertexIndex * IndexShift], NormalsToFill[VertexIndex * IndexShift + 1], NormalsToFill[VertexIndex * IndexShift + 2]);
-			VertexNormal += Normal * TrianglesArea[i / 3] / VertexTrianglesAreaSum[VertexIndex];
-
-			NormalsToFill[VertexIndex * IndexShift] = VertexNormal.x;
-			NormalsToFill[VertexIndex * IndexShift + 1] = VertexNormal.y;
-			NormalsToFill[VertexIndex * IndexShift + 2] = VertexNormal.z;
+			if (IsOwnVertex(Indices[i]))
+				VertexTrianglesAreaSum[Indices[i]] += TrianglesArea[i / 3];
 		}
-	}
 
-	std::vector<bool> bVertexNormalIsNormalized(Vertices.size() / IndexShift, false);
-	for (size_t i = 0; i < Indices.size(); i++)
-	{
-		const int VertexIndex = Indices[i];
-		if (bVertexNormalIsNormalized[VertexIndex])
-			continue;
+		for (size_t i = 0; i < Indices.size(); i += 3)
+		{
+			if (!IsOwnVertex(Indices[i]) && !IsOwnVertex(Indices[i + 1]) && !IsOwnVertex(Indices[i + 2]))
+				continue;
 
-		bVertexNormalIsNormalized[VertexIndex] = true;
-		glm::vec3 Normal = glm::normalize(glm::vec3(NormalsToFill[VertexIndex * IndexShift], NormalsToFill[VertexIndex * IndexShift + 1], NormalsToFill[VertexIndex * IndexShift + 2]));
-		if (isnan(Normal.x) || isnan(Normal.y) || isnan(Normal.z))
-			Normal = glm::vec3();
+			const glm::dvec3 Normal = CalculateNormal(GetVertex(Indices[i]), GetVertex(Indices[i + 1]), GetVertex(Indices[i + 2]));
+			for (size_t j = 0; j < 3; j++)
+			{
+				const int VertexIndex = Indices[i + j];
+				if (!IsOwnVertex(VertexIndex))
+					continue;
 
-		NormalsToFill[VertexIndex * IndexShift] = Normal.x;
-		NormalsToFill[VertexIndex * IndexShift + 1] = Normal.y;
-		NormalsToFill[VertexIndex * IndexShift + 2] = Normal.z;
-	}
+				glm::vec3 VertexNormal = glm::vec3(NormalsToFill[VertexIndex * IndexShift], NormalsToFill[VertexIndex * IndexShift + 1], NormalsToFill[VertexIndex * IndexShift + 2]);
+				VertexNormal += Normal * TrianglesArea[i / 3] / VertexTrianglesAreaSum[VertexIndex];
+
+				NormalsToFill[VertexIndex * IndexShift] = VertexNormal.x;
+				NormalsToFill[VertexIndex * IndexShift + 1] = VertexNormal.y;
+				NormalsToFill[VertexIndex * IndexShift + 2] = VertexNormal.z;
+			}
+		}
+
+		for (size_t i = FirstVertex; i < EndVertex; i++)
+		{
+			glm::vec3 Normal = glm::normalize(glm::vec3(NormalsToFill[i * IndexShift], NormalsToFill[i * IndexShift + 1], NormalsToFill[i * IndexShift + 2]));
+			if (isnan(Normal.x) || isnan(Normal.y) || isnan(Normal.z))
+				Normal = glm::vec3();
+
+			NormalsToFill[i * IndexShift] = Normal.x;
+			NormalsToFill[i * IndexShift + 1] = Normal.y;
+			NormalsToFill[i * IndexShift + 2] = Normal.z;
+		}
+	});
 }
 
 glm::vec3 FEGeometry::CalculateTangent(const glm::vec3 FirstVertex, const glm::vec3 SecondVertex, const glm::vec3 ThirdVertex, std::vector<glm::vec2>&& TextureCoordinates)
@@ -406,32 +430,26 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::span<const glm::vec3
 		{TriangleVertices[0], TriangleVertices[2] - TriangleVertices[0]},
 	} };
 
-	std::vector<glm::dvec3> LocalResult;
+	double HitDistance;
 	for (int i = 0; i < TriangleSidesRays.size(); i += 2)
 	{
 		glm::dvec3 Origin = TriangleSidesRays[i].first;
 		glm::dvec3 Direction = glm::normalize(TriangleSidesRays[i].second);
 
-		LocalResult.clear();
-
-		// If a ray originating from an edge of the AABB intersects with the triangle...
-		if (AABB.RayIntersect(Origin, Direction, LocalResult))
+		// If a side of the triangle intersects with the AABB. Negative distance means that the AABB is behind the origin of the ray.
+		if (AABB.RayIntersect(Origin, Direction, HitDistance) && !(HitDistance < 0.0))
 		{
-			for (auto HitPoint : LocalResult)
-				if (glm::length(HitPoint - Origin) <= glm::length(TriangleSidesRays[i].second))
-					return true;
+			if (glm::length(Origin + HitDistance * Direction - Origin) <= glm::length(TriangleSidesRays[i].second))
+				return true;
 		}
 		else
 		{
 			Origin = TriangleSidesRays[i + 1].first;
 			Direction = glm::normalize(TriangleSidesRays[i + 1].second);
 
-			if (AABB.RayIntersect(Origin, Direction, LocalResult))
-			{
-				for (auto HitPoint : LocalResult)
-					if (glm::length(HitPoint - Origin) <= glm::length(TriangleSidesRays[i].second))
-						return true;
-			}
+			if (AABB.RayIntersect(Origin, Direction, HitDistance) && !(HitDistance < 0.0) &&
+				glm::length(Origin + HitDistance * Direction - Origin) <= glm::length(TriangleSidesRays[i].second))
+				return true;
 		}
 	}
 
@@ -512,32 +530,26 @@ bool FEGeometry::IsAABBIntersectTriangle(FEAABB& AABB, std::span<const glm::dvec
 		{TriangleVertices[0], TriangleVertices[2] - TriangleVertices[0]},
 	} };
 
-	std::vector<glm::dvec3> LocalResult;
+	double HitDistance;
 	for (int i = 0; i < TriangleSidesRays.size(); i += 2)
 	{
 		glm::dvec3 Origin = TriangleSidesRays[i].first;
 		glm::dvec3 Direction = glm::normalize(TriangleSidesRays[i].second);
 
-		LocalResult.clear();
-
-		// If a ray originating from an edge of the AABB intersects with the triangle...
-		if (AABB.RayIntersect(Origin, Direction, LocalResult))
+		// If a side of the triangle intersects with the AABB. Negative distance means that the AABB is behind the origin of the ray.
+		if (AABB.RayIntersect(Origin, Direction, HitDistance) && !(HitDistance < 0.0))
 		{
-			for (auto HitPoint : LocalResult)
-				if (glm::length(HitPoint - Origin) <= glm::length(TriangleSidesRays[i].second))
-					return true;
+			if (glm::length(Origin + HitDistance * Direction - Origin) <= glm::length(TriangleSidesRays[i].second))
+				return true;
 		}
 		else
 		{
 			Origin = TriangleSidesRays[i + 1].first;
 			Direction = glm::normalize(TriangleSidesRays[i + 1].second);
 
-			if (AABB.RayIntersect(Origin, Direction, LocalResult))
-			{
-				for (auto HitPoint : LocalResult)
-					if (glm::length(HitPoint - Origin) <= glm::length(TriangleSidesRays[i].second))
-						return true;
-			}
+			if (AABB.RayIntersect(Origin, Direction, HitDistance) && !(HitDistance < 0.0) &&
+				glm::length(Origin + HitDistance * Direction - Origin) <= glm::length(TriangleSidesRays[i].second))
+				return true;
 		}
 	}
 
