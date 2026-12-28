@@ -2,6 +2,7 @@
 
 #include "FEPlane.h"
 #include <array>
+#include <span>
 
 namespace FocalEngine
 {
@@ -14,12 +15,12 @@ namespace FocalEngine
 		FEAABB();
 		FEAABB(glm::vec3 Min, glm::vec3 Max);
 		FEAABB(glm::dvec3 Min, glm::dvec3 Max);
-		FEAABB(std::vector<glm::vec3>& Positions);
-		FEAABB(std::vector<glm::dvec3>& Positions);
-		FEAABB(std::vector<glm::vec2>& Positions);
-		FEAABB(std::vector<glm::dvec2>& Positions);
-		FEAABB(std::vector<float>& Positions);
-		FEAABB(std::vector<double>& Positions);
+		FEAABB(std::span<const glm::vec3> Positions);
+		FEAABB(std::span<const glm::dvec3> Positions);
+		FEAABB(std::span<const glm::vec2> Positions);
+		FEAABB(std::span<const glm::dvec2> Positions);
+		FEAABB(std::span<const float> Positions);
+		FEAABB(std::span<const double> Positions);
 		FEAABB(float* Positions, int Count);
 		FEAABB(double* Positions, int Count);
 		FEAABB(glm::vec3 Center, float Size);

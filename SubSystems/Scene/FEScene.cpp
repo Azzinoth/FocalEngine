@@ -414,7 +414,7 @@ std::vector<FEObject*> FEScene::LoadGLTF(std::string FileName)
 				LOG.Add("Primitive[" + std::to_string(j) + "].RawData.Normals is empty in function FEScene::LoadGLTF. Trying to calculate normals.", "FE_LOG_LOADING", FE_LOG_WARNING);
 
 				GLTF.Meshes[i].Primitives[j].RawData.Normals.resize(GLTF.Meshes[i].Primitives[j].RawData.Positions.size());
-				GEOMETRY.CalculateNormals(GLTF.Meshes[i].Primitives[j].RawData.Indices, GLTF.Meshes[i].Primitives[0].RawData.Positions, GLTF.Meshes[i].Primitives[j].RawData.Normals);
+				GEOMETRY.CalculateNormals(GLTF.Meshes[i].Primitives[j].RawData.Indices, GLTF.Meshes[i].Primitives[j].RawData.Positions, GLTF.Meshes[i].Primitives[j].RawData.Normals);
 			}
 
 			if (GLTF.Meshes[i].Primitives[j].RawData.Tangents.empty())

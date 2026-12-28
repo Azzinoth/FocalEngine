@@ -24,7 +24,7 @@ FEAABB::FEAABB(glm::dvec3 Min, glm::dvec3 Max)
 	LongestAxisLength = std::max({ Size.x, Size.y, Size.z });
 }
 
-FEAABB::FEAABB(std::vector<glm::vec3>& Positions)
+FEAABB::FEAABB(std::span<const glm::vec3> Positions)
 {
 	if (Positions.empty())
 	{
@@ -60,7 +60,7 @@ FEAABB::FEAABB(std::vector<glm::vec3>& Positions)
 	LongestAxisLength = std::max({ Size.x, Size.y, Size.z });
 }
 
-FEAABB::FEAABB(std::vector<glm::dvec3>& Positions)
+FEAABB::FEAABB(std::span<const glm::dvec3> Positions)
 {
 	if (Positions.empty())
 	{
@@ -96,7 +96,7 @@ FEAABB::FEAABB(std::vector<glm::dvec3>& Positions)
 	LongestAxisLength = std::max({ Size.x, Size.y, Size.z });
 }
 
-FEAABB::FEAABB(std::vector<glm::vec2>& Positions)
+FEAABB::FEAABB(std::span<const glm::vec2> Positions)
 {
 	if (Positions.empty())
 	{
@@ -120,7 +120,7 @@ FEAABB::FEAABB(std::vector<glm::vec2>& Positions)
 	LongestAxisLength = glm::max(Size.x, Size.y);
 }
 
-FEAABB::FEAABB(std::vector<glm::dvec2>& Positions)
+FEAABB::FEAABB(std::span<const glm::dvec2> Positions)
 {
 	if (Positions.empty())
 	{
@@ -147,7 +147,7 @@ FEAABB::FEAABB(std::vector<glm::dvec2>& Positions)
 	LongestAxisLength = glm::max(Size.x, Size.y);
 }
 
-FEAABB::FEAABB(std::vector<float>& Positions)
+FEAABB::FEAABB(std::span<const float> Positions)
 {
 	if (Positions.empty())
 	{
@@ -194,7 +194,7 @@ FEAABB::FEAABB(std::vector<float>& Positions)
 	LongestAxisLength = std::max({ Size.x, Size.y, Size.z });
 }
 
-FEAABB::FEAABB(std::vector<double>& Positions)
+FEAABB::FEAABB(std::span<const double> Positions)
 {
 	if (Positions.empty())
 	{
