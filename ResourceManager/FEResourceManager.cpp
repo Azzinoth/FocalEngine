@@ -882,13 +882,13 @@ FEMesh* FEResourceManager::RawDataToMesh(float* Positions, const int PositionsCo
 	// Index
 	FE_GL_ERROR(glGenBuffers(1, &IndicesBufferID));
 	FE_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, IndicesBufferID));
-	FE_GL_ERROR(glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(int) * IndicesCount, Indices, GL_STATIC_DRAW));
+	FE_GL_ERROR(glBufferStorage(GL_ELEMENT_ARRAY_BUFFER, sizeof(int) * IndicesCount, Indices, 0));
 
 	GLuint PositionsBufferID;
 	// verCoords
 	FE_GL_ERROR(glGenBuffers(1, &PositionsBufferID));
 	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, PositionsBufferID));
-	FE_GL_ERROR(glBufferData(GL_ARRAY_BUFFER, sizeof(float) * PositionsCount, Positions, GL_STATIC_DRAW));
+	FE_GL_ERROR(glBufferStorage(GL_ARRAY_BUFFER, sizeof(float) * PositionsCount, Positions, 0));
 	FE_GL_ERROR(glVertexAttribPointer(0, 3, GL_FLOAT, false, 0, nullptr));
 	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
 
@@ -899,7 +899,7 @@ FEMesh* FEResourceManager::RawDataToMesh(float* Positions, const int PositionsCo
 		// colors
 		FE_GL_ERROR(glGenBuffers(1, &ColorsBufferID));
 		FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, ColorsBufferID));
-		FE_GL_ERROR(glBufferData(GL_ARRAY_BUFFER, sizeof(float) * ColorsCount, Colors, GL_STATIC_DRAW));
+		FE_GL_ERROR(glBufferStorage(GL_ARRAY_BUFFER, sizeof(float) * ColorsCount, Colors, 0));
 		FE_GL_ERROR(glVertexAttribPointer(1/*FE_COLOR*/, 3, GL_FLOAT, false, 0, 0));
 		FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
 	}
@@ -911,7 +911,7 @@ FEMesh* FEResourceManager::RawDataToMesh(float* Positions, const int PositionsCo
 		// normals
 		FE_GL_ERROR(glGenBuffers(1, &NormalsBufferID));
 		FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, NormalsBufferID));
-		FE_GL_ERROR(glBufferData(GL_ARRAY_BUFFER, sizeof(float) * NormalsCount, Normals, GL_STATIC_DRAW));
+		FE_GL_ERROR(glBufferStorage(GL_ARRAY_BUFFER, sizeof(float) * NormalsCount, Normals, 0));
 		FE_GL_ERROR(glVertexAttribPointer(2/*FE_NORMAL*/, 3, GL_FLOAT, false, 0, nullptr));
 		FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
 	}
@@ -923,7 +923,7 @@ FEMesh* FEResourceManager::RawDataToMesh(float* Positions, const int PositionsCo
 		// tangents
 		FE_GL_ERROR(glGenBuffers(1, &TangentsBufferID));
 		FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, TangentsBufferID));
-		FE_GL_ERROR(glBufferData(GL_ARRAY_BUFFER, sizeof(float) * TangentsCount, Tangents, GL_STATIC_DRAW));
+		FE_GL_ERROR(glBufferStorage(GL_ARRAY_BUFFER, sizeof(float) * TangentsCount, Tangents, 0));
 		FE_GL_ERROR(glVertexAttribPointer(3/*FE_TANGENTS*/, 3, GL_FLOAT, false, 0, nullptr));
 		FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
 	}
@@ -935,7 +935,7 @@ FEMesh* FEResourceManager::RawDataToMesh(float* Positions, const int PositionsCo
 		// UV
 		FE_GL_ERROR(glGenBuffers(1, &UVBufferID));
 		FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, UVBufferID));
-		FE_GL_ERROR(glBufferData(GL_ARRAY_BUFFER, sizeof(float) * UVCount, UV, GL_STATIC_DRAW));
+		FE_GL_ERROR(glBufferStorage(GL_ARRAY_BUFFER, sizeof(float) * UVCount, UV, 0));
 		FE_GL_ERROR(glVertexAttribPointer(4/*FE_UV*/, 2, GL_FLOAT, false, 0, nullptr));
 		FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
 	}
@@ -946,7 +946,7 @@ FEMesh* FEResourceManager::RawDataToMesh(float* Positions, const int PositionsCo
 		// Material ID
 		FE_GL_ERROR(glGenBuffers(1, &MaterialsIndicesBufferID));
 		FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, MaterialsIndicesBufferID));
-		FE_GL_ERROR(glBufferData(GL_ARRAY_BUFFER, sizeof(float) * MaterialIndicesCount, MaterialIndices, GL_STATIC_DRAW));
+		FE_GL_ERROR(glBufferStorage(GL_ARRAY_BUFFER, sizeof(float) * MaterialIndicesCount, MaterialIndices, 0));
 		FE_GL_ERROR(glVertexAttribPointer(5/*FE_MATINDEX*/, 1, GL_FLOAT, false, 0, nullptr));
 		FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
 	}
