@@ -5402,7 +5402,7 @@ bool FEResourceManager::SetUpPointCloudGPUBuffers(FEPointCloud* PointCloud, std:
 		// If we have more points than the maximum points per buffer, we will split the data into multiple buffers.
 		if (PointCloud->PointCount > FEPointCloud::MaxPointsPerBuffer)
 		{
-			FE_GL_ERROR(glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(FEPointCloudVertex) * FEPointCloud::MaxPointsPerBuffer, RawPointCloudData.data(), GL_DYNAMIC_DRAW));
+			FE_GL_ERROR(glBufferStorage(GL_SHADER_STORAGE_BUFFER, sizeof(FEPointCloudVertex) * FEPointCloud::MaxPointsPerBuffer, RawPointCloudData.data(), 0));
 
 			for (size_t i = FEPointCloud::MaxPointsPerBuffer; i < PointCloud->PointCount; i += FEPointCloud::MaxPointsPerBuffer)
 			{
@@ -5413,12 +5413,12 @@ bool FEResourceManager::SetUpPointCloudGPUBuffers(FEPointCloud* PointCloud, std:
 
 				// Calculate the number of points for the current buffer
 				size_t NumberOfPoints = std::min(FEPointCloud::MaxPointsPerBuffer, RawPointCloudData.size() - i);
-				FE_GL_ERROR(glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(FEPointCloudVertex) * NumberOfPoints, RawPointCloudData.data() + i, GL_DYNAMIC_DRAW));
+				FE_GL_ERROR(glBufferStorage(GL_SHADER_STORAGE_BUFFER, sizeof(FEPointCloudVertex) * NumberOfPoints, RawPointCloudData.data() + i, 0));
 			}
 		}
 		else
 		{
-			FE_GL_ERROR(glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(FEPointCloudVertex) * PointCloud->PointCount, RawPointCloudData.data(), GL_DYNAMIC_DRAW));
+			FE_GL_ERROR(glBufferStorage(GL_SHADER_STORAGE_BUFFER, sizeof(FEPointCloudVertex) * PointCloud->PointCount, RawPointCloudData.data(), 0));
 		}
 	}
 
