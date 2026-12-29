@@ -54,7 +54,7 @@ namespace FocalEngine
 			glm::vec<3, T, glm::defaultp> Normal(GeneralForm.x, GeneralForm.y, GeneralForm.z);
 			T Length = glm::length(Normal);
 
-			if (Length < std::numeric_limits<T>::epsilon())
+			if (Length < std::numeric_limits<T>::min())
 			{
 				LOG.Add("Plane normal is zero vector", "FE_GEOMETRY", FE_LOG_ERROR);
 				return;

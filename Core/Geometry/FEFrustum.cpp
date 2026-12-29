@@ -149,53 +149,74 @@ std::vector<FELine> FEFrustum::GetFrustumLines(glm::vec3 Color, float LineWidth)
 	return Result;
 }
 
+std::optional<std::array<glm::vec3, 8>> FEFrustum::GetCorners() const
+{
+	std::array<glm::vec3, 8> Corners;
+	for (size_t i = 0; i < Corners.size(); i++)
+	{
+		const FEPlane<float>& HorizontalPlane = (i & 1) ? RightPlane : LeftPlane;
+		const FEPlane<float>& VerticalPlane = (i & 2) ? TopPlane : BottomPlane;
+		const FEPlane<float>& DepthPlane = (i & 4) ? FarPlane : NearPlane;
+
+		const std::optional<glm::vec3> Corner = DepthPlane.DoesIntersectPlanes(VerticalPlane, HorizontalPlane);
+		if (!Corner.has_value())
+			return std::nullopt;
+
+		Corners[i] = Corner.value();
+	}
+
+	for (size_t i = 0; i < 4; i++)
+	{
+		const glm::vec3 SideEdge = Corners[i + 4] - Corners[i];
+		if (!(glm::dot(SideEdge, NearPlane.GetNormal()) > 0.0f && glm::dot(SideEdge, FarPlane.GetNormal()) < 0.0f))
+			return std::nullopt;
+	}
+
+	return Corners;
+}
+
 bool FEFrustum::ContainsPoint(const glm::vec3& Point) const
 {
-	// A point is inside the frustum if it is on the negative side of all planes
-	if (LeftPlane.SignedDistanceTo(Point) < 0) return false;
-	if (RightPlane.SignedDistanceTo(Point) < 0) return false;
-	if (BottomPlane.SignedDistanceTo(Point) < 0) return false;
-	if (TopPlane.SignedDistanceTo(Point) < 0) return false;
-	if (NearPlane.SignedDistanceTo(Point) < 0) return false;
-	if (FarPlane.SignedDistanceTo(Point) < 0) return false;
+	// A point is inside the frustum if it is on the positive side of all planes
+	const FEPlane<float>* Planes[6] = { &LeftPlane, &RightPlane, &BottomPlane, &TopPlane, &NearPlane, &FarPlane };
+	for (const FEPlane<float>* Plane : Planes)
+	{
+		if (!(Plane->SignedDistanceTo(Point) >= 0.0f))
+			return false;
+	}
 
 	return true;
 }
 
-int FEFrustum::TestAABB(const FEAABB& Box) const
+static bool IsSeparatingAxis(const glm::vec3& Axis, const std::array<glm::vec3, 8>& LocalCorners, const glm::vec3& BoxHalfSize)
 {
-	int Result = 1;
-
-	// First check all points of the AABB against the frustum planes.
-	const std::array<glm::vec3, 8> Corners = Box.GetCorners();
-	int InsideCornersCount = 0;
-	for (size_t i = 0; i < Corners.size(); i++)
+	float SmallestProjection = glm::dot(Axis, LocalCorners[0]);
+	float LargestProjection = SmallestProjection;
+	for (size_t i = 1; i < LocalCorners.size(); i++)
 	{
-		if (ContainsPoint(Corners[i]))
-			InsideCornersCount++;
+		const float Projection = glm::dot(Axis, LocalCorners[i]);
+		SmallestProjection = std::min(SmallestProjection, Projection);
+		LargestProjection = std::max(LargestProjection, Projection);
 	}
 
-	if (InsideCornersCount == Corners.size())
-		return 1; // Fully inside
+	const float ProjectedHalfSize = glm::dot(glm::abs(Axis), BoxHalfSize);
+	return SmallestProjection > ProjectedHalfSize || LargestProjection < -ProjectedHalfSize;
+}
 
-	if (InsideCornersCount > 0)
-		return 0; // Intersecting
+int FEFrustum::TestAABB(const FEAABB& Box) const
+{
+	const glm::vec3 Min = Box.GetMin();
+	const glm::vec3 Max = Box.GetMax();
 
-	// All corners are outside but we can not be sure yet.
-	if (InsideCornersCount == 0)
-		Result = -1; 
+	// Empty box
+	if (Min.x > Max.x || Min.y > Max.y || Min.z > Max.z)
+		return -1; // Outside
 
-	// FE_FIX_ME: That portion of code is not always working correctly.
-	// If we reach here, we need to do a more thorough test.
-	// Test against each plane.
+	bool bFullyInside = true;
 	const FEPlane<float>* Planes[6] = { &LeftPlane, &RightPlane, &BottomPlane, &TopPlane, &NearPlane, &FarPlane };
-
-	glm::vec3 Min = Box.GetMin();
-	glm::vec3 Max = Box.GetMax();
-
 	for (int i = 0; i < 6; i++)
 	{
-		const glm::vec3& Normal = Planes[i]->GetNormal();
+		const glm::vec3 Normal = Planes[i]->GetNormal();
 
 		// Find the positive vertex (furthest along plane normal)
 		glm::vec3 PositiveVertex;
@@ -213,12 +234,57 @@ int FEFrustum::TestAABB(const FEAABB& Box) const
 		if (Planes[i]->SignedDistanceTo(PositiveVertex) < 0)
 			return -1; // Outside
 
-		// If negative vertex is outside, the box is intersecting
-		if (Planes[i]->SignedDistanceTo(NegativeVertex) < 0)
-			Result = 0; // Intersecting
+		// If negative vertex is outside, the box is not fully inside
+		if (!(Planes[i]->SignedDistanceTo(NegativeVertex) >= 0))
+			bFullyInside = false;
 	}
 
-	return Result;
+	if (bFullyInside)
+		return 1; // Fully inside
+
+	if (ContainsPoint(Min * 0.5f + Max * 0.5f))
+		return 0; // Intersecting
+
+	// The box can still be separated by one of its sides or by a pair of edges
+	const std::optional<std::array<glm::vec3, 8>> FrustumCorners = GetCorners();
+	if (!FrustumCorners.has_value())
+		return 0; // Intersecting
+
+	std::array<glm::vec3, 8> Corners = FrustumCorners.value();
+	glm::vec3 CornersMin = Corners[0];
+	glm::vec3 CornersMax = Corners[0];
+	for (size_t i = 1; i < Corners.size(); i++)
+	{
+		CornersMin = glm::min(CornersMin, Corners[i]);
+		CornersMax = glm::max(CornersMax, Corners[i]);
+	}
+
+	const glm::vec3 LargestCoordinates = glm::max(glm::abs(CornersMin), glm::abs(CornersMax));
+	const float RoundingMargin = std::max({ LargestCoordinates.x, LargestCoordinates.y, LargestCoordinates.z }) * 1e-6f;
+
+	const glm::vec3 ClippedMin = glm::max(Min, CornersMin) - RoundingMargin;
+	const glm::vec3 ClippedMax = glm::min(Max, CornersMax) + RoundingMargin;
+	if (ClippedMin.x > ClippedMax.x || ClippedMin.y > ClippedMax.y || ClippedMin.z > ClippedMax.z)
+		return -1; // Outside
+
+	const glm::vec3 ClippedCenter = (ClippedMin + ClippedMax) * 0.5f;
+	const glm::vec3 ClippedHalfSize = (ClippedMax - ClippedMin) * 0.5f;
+	for (glm::vec3& Corner : Corners)
+		Corner -= ClippedCenter;
+
+	const glm::vec3 BoxEdges[3] = { glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f) };
+	const glm::vec3 FrustumEdges[6] = { Corners[5] - Corners[4], Corners[6] - Corners[4],
+										Corners[4] - Corners[0], Corners[5] - Corners[1], Corners[6] - Corners[2], Corners[7] - Corners[3] };
+	for (const glm::vec3& FrustumEdge : FrustumEdges)
+	{
+		for (const glm::vec3& BoxEdge : BoxEdges)
+		{
+			if (IsSeparatingAxis(glm::cross(BoxEdge, FrustumEdge), Corners, ClippedHalfSize))
+				return -1; // Outside
+		}
+	}
+
+	return 0; // Intersecting
 }
 
 bool FEFrustum::IntersectsAABB(const FEAABB& Box) const

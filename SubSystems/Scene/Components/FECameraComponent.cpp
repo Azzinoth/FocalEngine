@@ -149,45 +149,38 @@ void FECameraComponent::SetExposure(const float Exposure)
 	this->Exposure = Exposure;
 }
 
+bool FECameraComponent::IsProjectionMatrixMadeFromClipPlanes() const
+{
+	const glm::mat4 Expected = glm::perspective(1.0f, 1.0f, NearPlane, FarPlane);
+	return ProjectionMatrix[2][2] == Expected[2][2] && ProjectionMatrix[2][3] == Expected[2][3] && ProjectionMatrix[3][2] == Expected[3][2];
+}
+
 void FECameraComponent::UpdateFrustum()
 {
-	glm::mat4 ViewProjectionMatrix = GetProjectionMatrix() * GetViewMatrix();
+	const glm::mat4 ProjectionRows = glm::transpose(ProjectionMatrix);
+	const glm::mat4 PlaneFromViewToWorld = glm::transpose(ViewMatrix);
 
-	// Left plane
-	Frustum.LeftPlane.SetFromGeneralFormCoefficients(ViewProjectionMatrix[0][3] + ViewProjectionMatrix[0][0],
-													 ViewProjectionMatrix[1][3] + ViewProjectionMatrix[1][0],
-													 ViewProjectionMatrix[2][3] + ViewProjectionMatrix[2][0],
-													 ViewProjectionMatrix[3][3] + ViewProjectionMatrix[3][0]);
+	glm::vec4 NearPlaneInViewSpace = ProjectionRows[3] + ProjectionRows[2];
+	glm::vec4 FarPlaneInViewSpace = ProjectionRows[3] - ProjectionRows[2];
 
-	// Right plane
-	Frustum.RightPlane.SetFromGeneralFormCoefficients(ViewProjectionMatrix[0][3] - ViewProjectionMatrix[0][0],
-													  ViewProjectionMatrix[1][3] - ViewProjectionMatrix[1][0],
-													  ViewProjectionMatrix[2][3] - ViewProjectionMatrix[2][0],
-													  ViewProjectionMatrix[3][3] - ViewProjectionMatrix[3][0]);
+	if (IsProjectionMatrixMadeFromClipPlanes())
+	{
+		// Far distance is not accurate in the float projection matrix
+		NearPlaneInViewSpace = glm::vec4(0.0f, 0.0f, -1.0f, -std::min(NearPlane, FarPlane));
+		FarPlaneInViewSpace = glm::vec4(0.0f, 0.0f, 1.0f, std::max(NearPlane, FarPlane));
+	}
+	else if (glm::vec3(FarPlaneInViewSpace) == glm::vec3(0.0f))
+	{
+		// Projection without a far plane
+		FarPlaneInViewSpace = glm::vec4(0.0f, 0.0f, 1.0f, std::numeric_limits<float>::max());
+	}
 
-	// Bottom plane
-	Frustum.BottomPlane.SetFromGeneralFormCoefficients(ViewProjectionMatrix[0][3] + ViewProjectionMatrix[0][1],
-													   ViewProjectionMatrix[1][3] + ViewProjectionMatrix[1][1],
-													   ViewProjectionMatrix[2][3] + ViewProjectionMatrix[2][1],
-													   ViewProjectionMatrix[3][3] + ViewProjectionMatrix[3][1]);
-
-	// Top plane
-	Frustum.TopPlane.SetFromGeneralFormCoefficients(ViewProjectionMatrix[0][3] - ViewProjectionMatrix[0][1],
-													ViewProjectionMatrix[1][3] - ViewProjectionMatrix[1][1],
-													ViewProjectionMatrix[2][3] - ViewProjectionMatrix[2][1],
-													ViewProjectionMatrix[3][3] - ViewProjectionMatrix[3][1]);
-
-	// Near plane
-	Frustum.NearPlane.SetFromGeneralFormCoefficients(ViewProjectionMatrix[0][3] + ViewProjectionMatrix[0][2],
-													 ViewProjectionMatrix[1][3] + ViewProjectionMatrix[1][2],
-													 ViewProjectionMatrix[2][3] + ViewProjectionMatrix[2][2],
-													 ViewProjectionMatrix[3][3] + ViewProjectionMatrix[3][2]);
-
-	// Far plane
-	Frustum.FarPlane.SetFromGeneralFormCoefficients(ViewProjectionMatrix[0][3] - ViewProjectionMatrix[0][2],
-													ViewProjectionMatrix[1][3] - ViewProjectionMatrix[1][2],
-													ViewProjectionMatrix[2][3] - ViewProjectionMatrix[2][2],
-													ViewProjectionMatrix[3][3] - ViewProjectionMatrix[3][2]);
+	Frustum.LeftPlane.SetFromGeneralFormCoefficients(PlaneFromViewToWorld * (ProjectionRows[3] + ProjectionRows[0]));
+	Frustum.RightPlane.SetFromGeneralFormCoefficients(PlaneFromViewToWorld * (ProjectionRows[3] - ProjectionRows[0]));
+	Frustum.BottomPlane.SetFromGeneralFormCoefficients(PlaneFromViewToWorld * (ProjectionRows[3] + ProjectionRows[1]));
+	Frustum.TopPlane.SetFromGeneralFormCoefficients(PlaneFromViewToWorld * (ProjectionRows[3] - ProjectionRows[1]));
+	Frustum.NearPlane.SetFromGeneralFormCoefficients(PlaneFromViewToWorld * NearPlaneInViewSpace);
+	Frustum.FarPlane.SetFromGeneralFormCoefficients(PlaneFromViewToWorld * FarPlaneInViewSpace);
 }
 
 FEFrustum FECameraComponent::GetFrustum()

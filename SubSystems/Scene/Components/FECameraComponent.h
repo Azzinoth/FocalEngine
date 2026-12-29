@@ -176,6 +176,8 @@ namespace FocalEngine
 		int RenderTargetWidth = 0;
 		int RenderTargetHeight = 0;
 
+		bool IsProjectionMatrixMadeFromClipPlanes() const;
+
 		float FOV = 50.68f;
 		float NearPlane = 0.01f;
 		float FarPlane = 5000.0f;

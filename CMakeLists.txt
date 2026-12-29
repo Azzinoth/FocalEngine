@@ -50,6 +50,8 @@ if(FOCAL_ENGINE_ENABLE_TESTS)
         "Tests/RunAllTests.h"
 		"Tests/SceneGraphTest.cpp"
         "Tests/SceneGraphTest.h"
+		"Tests/GeometryTest.cpp"
+        "Tests/GeometryTest.h"
     )
 
 	# Adding flags for multi-processor compilation
