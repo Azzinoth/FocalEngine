@@ -20,9 +20,9 @@ layout(std430, binding = 0) readonly buffer worldMatricesBuffer
 	mat4 worldMatrices[];
 };
 
-layout(std430, binding = 1) readonly buffer positionsBuffer
+layout(std430, binding = 1) readonly buffer AABBCentersBuffer
 {
-	float positions[];
+	float AABBCenters[];
 };
 
 layout(std430, binding = 2) readonly buffer frustumBuffer
@@ -151,22 +151,25 @@ void main() // FEViewMatrix
 	if (gl_GlobalInvocationID.x >= instanceCount)
 		return;
 
-	uint invocationOffset = gl_GlobalInvocationID.x * 3;
-	float manhattanDistance = abs(frustum[24] - positions[invocationOffset]) +
-							  abs(frustum[25] - positions[invocationOffset + 1]) +
-							  abs(frustum[26] - positions[invocationOffset + 2]);
+	vec3 instancePosition = worldMatrices[gl_GlobalInvocationID.x][3].xyz;
+	float manhattanDistance = abs(frustum[24] - instancePosition.x) +
+							  abs(frustum[25] - instancePosition.y) +
+							  abs(frustum[26] - instancePosition.z);
 	
 	// If manhattanDistance is greater than culling distance we should not proceed.
 	if (manhattanDistance > LODInfo[0])
 		return;
 
+	uint invocationOffset = gl_GlobalInvocationID.x * 3;
+	vec3 AABBCenter = vec3(AABBCenters[invocationOffset], AABBCenters[invocationOffset + 1], AABBCenters[invocationOffset + 2]);
+
 	// Frustum culling.
 	for (int i = 0; i < 6; i++)
 	{
 		uint index = i * 4;
-		float distanceToPlane = frustum[index] * positions[invocationOffset] +
-								frustum[index + 1] * positions[invocationOffset + 1] +
-								frustum[index + 2] * positions[invocationOffset + 2] +
+		float distanceToPlane = frustum[index] * AABBCenter.x +
+								frustum[index + 1] * AABBCenter.y +
+								frustum[index + 2] * AABBCenter.z +
 								frustum[index + 3];
 
 		if (distanceToPlane <= AABBSizes[gl_GlobalInvocationID.x])
@@ -177,8 +180,7 @@ void main() // FEViewMatrix
 	// Based on https://vkguide.dev/docs/gpudriven/compute_culling/
 	if (useOcclusionCulling)
 	{
-		vec3 center = vec3(positions[invocationOffset], positions[invocationOffset + 1], positions[invocationOffset + 2]);
-		center = (FEViewMatrix * vec4(center, 1.0)).xyz;
+		vec3 center = (FEViewMatrix * vec4(AABBCenter, 1.0)).xyz;
 		center.z = -center.z;
 
 		//flip Y because we access depth texture that way
@@ -216,7 +218,7 @@ void main() // FEViewMatrix
 
 		float depth = max(max(max(max(candidateDepth_0, candidateDepth_1), candidateDepth_2), candidateDepth_3), candidateDepth_4);
 
-		// Multiplication by 3.5 is to minimize false occlusions. (Also on line 188 we divided AABBSize by 2)
+		// Multiplication by 3.5 is to minimize false occlusions. (Also AABBSize was divided by 2 above)
 		// But this is a problem that should be solved more solidly.
 		float viewPosition = center.z - AABBSize * 3.5f;
 

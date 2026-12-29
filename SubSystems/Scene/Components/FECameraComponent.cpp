@@ -185,6 +185,7 @@ void FECameraComponent::UpdateFrustum()
 
 FEFrustum FECameraComponent::GetFrustum()
 {
+	UpdateFrustum();
 	return Frustum;
 }
 

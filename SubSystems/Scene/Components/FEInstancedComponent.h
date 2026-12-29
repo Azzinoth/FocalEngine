@@ -56,7 +56,7 @@ namespace FocalEngine
 	struct FEInstancedElementData
 	{
 		std::vector<std::vector<glm::mat4>> InstancedMatricesLOD;
-		std::vector<glm::vec3> InstancePositions;
+		std::vector<glm::vec3> InstanceAABBCenters;
 		int* LODCounts = nullptr;
 
 		// GPU Culling
@@ -64,7 +64,7 @@ namespace FocalEngine
 		GLenum* LODBuffers = nullptr;
 
 		GLuint SourceDataBuffer = 0;
-		GLuint PositionsBuffer = 0;
+		GLuint AABBCentersBuffer = 0;
 		GLuint AABBSizesBuffer = 0;
 		GLuint LODInfoBuffer = 0;
 

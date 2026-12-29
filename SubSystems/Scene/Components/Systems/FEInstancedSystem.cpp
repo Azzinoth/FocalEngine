@@ -63,7 +63,7 @@ void FEInstancedSystem::DeleteElementsData(FEInstancedComponent& InstancedCompon
 
 		FE_GL_ERROR(glDeleteBuffers(1, &Data->InstancedBuffer));
 		FE_GL_ERROR(glDeleteBuffers(1, &Data->SourceDataBuffer));
-		FE_GL_ERROR(glDeleteBuffers(1, &Data->PositionsBuffer));
+		FE_GL_ERROR(glDeleteBuffers(1, &Data->AABBCentersBuffer));
 		FE_GL_ERROR(glDeleteBuffers(1, &Data->AABBSizesBuffer));
 		FE_GL_ERROR(glDeleteBuffers(1, &Data->LODInfoBuffer));
 		FE_GL_ERROR(glDeleteBuffers(1, &Data->IndirectDrawInfoBuffer));
@@ -130,7 +130,7 @@ void FEInstancedSystem::InitializeBuffer(FEEntity* Entity, FEGameModelComponent&
 	}
 
 	FE_GL_ERROR(glGenBuffers(1, &InstancedComponent.InstancedElementsData[BufferIndex]->SourceDataBuffer));
-	FE_GL_ERROR(glGenBuffers(1, &InstancedComponent.InstancedElementsData[BufferIndex]->PositionsBuffer));
+	FE_GL_ERROR(glGenBuffers(1, &InstancedComponent.InstancedElementsData[BufferIndex]->AABBCentersBuffer));
 	FE_GL_ERROR(glGenBuffers(1, &InstancedComponent.InstancedElementsData[BufferIndex]->AABBSizesBuffer));
 	FE_GL_ERROR(glGenBuffers(1, &InstancedComponent.InstancedElementsData[BufferIndex]->LODInfoBuffer));
 
@@ -197,14 +197,14 @@ void FEInstancedSystem::InitializeGPUCullingBuffer(FEEntity* Entity, FEGameModel
 	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, InstancedComponent.InstancedElementsData[BufferIndex]->SourceDataBuffer));
 	FE_GL_ERROR(glBufferData(GL_SHADER_STORAGE_BUFFER, InstancedComponent.InstanceCount * sizeof(glm::mat4), InstancedComponent.InstancedElementsData[BufferIndex]->TransformedInstancedMatrices.data(), GL_DYNAMIC_DRAW));
 
-	if (InstancedComponent.InstancedElementsData[BufferIndex]->PositionsBuffer != 0)
+	if (InstancedComponent.InstancedElementsData[BufferIndex]->AABBCentersBuffer != 0)
 	{
-		FE_GL_ERROR(glDeleteBuffers(1, &InstancedComponent.InstancedElementsData[BufferIndex]->PositionsBuffer));
-		FE_GL_ERROR(glGenBuffers(1, &InstancedComponent.InstancedElementsData[BufferIndex]->PositionsBuffer));
+		FE_GL_ERROR(glDeleteBuffers(1, &InstancedComponent.InstancedElementsData[BufferIndex]->AABBCentersBuffer));
+		FE_GL_ERROR(glGenBuffers(1, &InstancedComponent.InstancedElementsData[BufferIndex]->AABBCentersBuffer));
 	}
-	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, InstancedComponent.InstancedElementsData[BufferIndex]->PositionsBuffer));
+	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, InstancedComponent.InstancedElementsData[BufferIndex]->AABBCentersBuffer));
 
-	FE_GL_ERROR(glBufferData(GL_SHADER_STORAGE_BUFFER, InstancedComponent.InstanceCount * sizeof(float) * 3, InstancedComponent.InstancedElementsData[BufferIndex]->InstancePositions.data(), GL_DYNAMIC_DRAW));
+	FE_GL_ERROR(glBufferData(GL_SHADER_STORAGE_BUFFER, InstancedComponent.InstanceCount * sizeof(float) * 3, InstancedComponent.InstancedElementsData[BufferIndex]->InstanceAABBCenters.data(), GL_DYNAMIC_DRAW));
 
 	if (InstancedComponent.InstancedElementsData[BufferIndex]->LODBuffers[0] != 0)
 	{
@@ -387,22 +387,6 @@ void FEInstancedSystem::UpdateBuffer(FEEntity* Entity, FEGameModelComponent& Gam
 	}
 
 	FE_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
-
-	InstancedComponent.InstancedElementsData[BufferIndex]->AllInstancesAABB = FEAABB();
-	FETransformComponent& TransformComponent = Entity->GetComponent<FETransformComponent>();
-	glm::vec3 Position = TransformComponent.GetPosition();
-	for (size_t i = 0; i < InstancedComponent.InstanceCount; i++)
-	{
-		glm::mat4 MatrixWithoutTranslation = InstancedComponent.InstancedElementsData[BufferIndex]->TransformedInstancedMatrices[i];
-		MatrixWithoutTranslation[3][0] -= Position.x;
-		MatrixWithoutTranslation[3][1] -= Position.y;
-		MatrixWithoutTranslation[3][2] -= Position.z;
-
-		InstancedComponent.InstancedElementsData[BufferIndex]->AllInstancesAABB = InstancedComponent.InstancedElementsData[BufferIndex]->AllInstancesAABB.Merge(GameModelComponent.GetGameModel()->Mesh->AABB.Transform(MatrixWithoutTranslation));
-	}
-	
-	TransformComponent.SetDirtyFlag(true);
-	GetAABB(Entity);
 }
 
 void FEInstancedSystem::DuplicateInstancedComponent(FEEntity* SourceEntity, FEEntity* TargetEntity)
@@ -434,7 +418,7 @@ void FEInstancedSystem::DuplicateInstancedComponent(FEEntity* SourceEntity, FEEn
 		NewInstancedComponent.InstancedElementsData[i]->InstancedAABBSizes = OriginalInstancedComponent.InstancedElementsData[i]->InstancedAABBSizes;
 		NewInstancedComponent.InstancedElementsData[i]->InstancedMatrices = OriginalInstancedComponent.InstancedElementsData[i]->InstancedMatrices;
 		NewInstancedComponent.InstancedElementsData[i]->TransformedInstancedMatrices = OriginalInstancedComponent.InstancedElementsData[i]->TransformedInstancedMatrices;
-		NewInstancedComponent.InstancedElementsData[i]->InstancePositions = OriginalInstancedComponent.InstancedElementsData[i]->InstancePositions;
+		NewInstancedComponent.InstancedElementsData[i]->InstanceAABBCenters = OriginalInstancedComponent.InstancedElementsData[i]->InstanceAABBCenters;
 		NewInstancedComponent.InstancedElementsData[i]->InstancedMatricesLOD = OriginalInstancedComponent.InstancedElementsData[i]->InstancedMatricesLOD;
 
 		NewInstancedComponent.InstancedElementsData[i]->EntityIDWithGameModelComponent = TargetEntity->GetID();
@@ -469,10 +453,11 @@ void FEInstancedSystem::AddInstanceInternal(FEEntity* Entity, FEGameModelCompone
 	FETransformComponent& TransformComponent = Entity->GetComponent<FETransformComponent>();
 	FEInstancedComponent& InstancedComponent = Entity->GetComponent<FEInstancedComponent>();
 
-	InstancedComponent.InstancedElementsData[BufferIndex]->InstancedAABBSizes.push_back(-FEAABB(GameModelComponent.GetGameModel()->GetMesh()->GetAABB(), InstanceMatrix).GetLongestAxisLength());
+	// Centers and sizes are calculated in UpdateMatrix.
+	InstancedComponent.InstancedElementsData[BufferIndex]->InstanceAABBCenters.push_back(glm::vec3(0.0f));
+	InstancedComponent.InstancedElementsData[BufferIndex]->InstancedAABBSizes.push_back(0.0f);
 	InstancedComponent.InstancedElementsData[BufferIndex]->InstancedMatrices.push_back(InstanceMatrix);
 	InstancedComponent.InstancedElementsData[BufferIndex]->TransformedInstancedMatrices.push_back(TransformComponent.GetWorldMatrix() * InstanceMatrix);
-	InstancedComponent.InstancedElementsData[BufferIndex]->InstancePositions.push_back(InstancedComponent.InstancedElementsData[BufferIndex]->TransformedInstancedMatrices.back()[3]);
 
 	InstancedComponent.InstanceCount++;
 	for (size_t j = 0; j < GameModelComponent.GetGameModel()->GetMaxLODCount(); j++)
@@ -512,18 +497,14 @@ void FEInstancedSystem::AddInstances(FEEntity* Entity, FEGameModelComponent& Gam
 	const size_t StartIndex = InstancedComponent.InstancedElementsData[BufferIndex]->InstancedAABBSizes.size();
 
 	InstancedComponent.InstancedElementsData[BufferIndex]->InstancedAABBSizes.resize(InstancedComponent.InstancedElementsData[BufferIndex]->InstancedAABBSizes.size() + Count);
-	const FEAABB OriginalAABB = GameModelComponent.GetGameModel()->GetMesh()->GetAABB();
 	InstancedComponent.InstancedElementsData[BufferIndex]->InstancedMatrices.resize(InstancedComponent.InstancedElementsData[BufferIndex]->InstancedMatrices.size() + Count);
 	InstancedComponent.InstancedElementsData[BufferIndex]->TransformedInstancedMatrices.resize(InstancedComponent.InstancedElementsData[BufferIndex]->TransformedInstancedMatrices.size() + Count);
-	InstancedComponent.InstancedElementsData[BufferIndex]->InstancePositions.resize(InstancedComponent.InstancedElementsData[BufferIndex]->InstancePositions.size() + Count);
+	InstancedComponent.InstancedElementsData[BufferIndex]->InstanceAABBCenters.resize(InstancedComponent.InstancedElementsData[BufferIndex]->InstanceAABBCenters.size() + Count);
 
 	for (size_t j = StartIndex; j < Count; j++)
 	{
-		InstancedComponent.InstancedElementsData[BufferIndex]->InstancedAABBSizes[j] = -FEAABB(OriginalAABB, InstanceMatrix[j]).GetLongestAxisLength();
 		InstancedComponent.InstancedElementsData[BufferIndex]->InstancedMatrices[j] = InstanceMatrix[j];
 		InstancedComponent.InstancedElementsData[BufferIndex]->TransformedInstancedMatrices[j] = TransformComponent.GetWorldMatrix() * InstanceMatrix[j];
-
-		InstancedComponent.InstancedElementsData[BufferIndex]->InstancePositions[j] = InstancedComponent.InstancedElementsData[BufferIndex]->TransformedInstancedMatrices[j][3];
 	}
 
 	for (size_t j = 0; j < GameModelComponent.GetGameModel()->GetMaxLODCount(); j++)
@@ -543,19 +524,13 @@ FEAABB FEInstancedSystem::GetAABB(FEEntity* Entity, bool bLocalAABB)
 	FETransformComponent& TransformComponent = Entity->GetComponent<FETransformComponent>();
 	FEInstancedComponent& InstancedComponent = Entity->GetComponent<FEInstancedComponent>();
 
+	if (TransformComponent.IsDirty() || InstancedComponent.bDirtyFlag)
+		UpdateMatrices(Entity);
+
 	FEAABB Result = FEAABB();
 	for (size_t i = 0; i < InstancedComponent.InstancedElementsData.size(); i++)
-	{
 		Result = Result.Merge(InstancedComponent.InstancedElementsData[i]->AllInstancesAABB);
-		//Result = Result.Merge(InstancedComponent.InstancedElementsData[i]->AllInstancesAABB.Transform(TransformComponent.GetWorldMatrix()));
-	}
 
-	if (TransformComponent.IsDirty())
-	{
-		UpdateMatrices(Entity);
-		TransformComponent.SetDirtyFlag(false);
-	}
-	
 	return Result;
 }
 
@@ -594,24 +569,52 @@ void FEInstancedSystem::UpdateMatrix(FEEntity* Entity, size_t BufferIndex)
 {
 	FETransformComponent& TransformComponent = Entity->GetComponent<FETransformComponent>();
 	FEInstancedComponent& InstancedComponent = Entity->GetComponent<FEInstancedComponent>();
+	FEInstancedElementData* ElementData = InstancedComponent.InstancedElementsData[BufferIndex];
 
-	if (InstancedComponent.InstancedElementsData[BufferIndex]->InstancedMatrices.size() != InstancedComponent.InstancedElementsData[BufferIndex]->TransformedInstancedMatrices.size())
+	if (ElementData->InstancedMatrices.size() != ElementData->TransformedInstancedMatrices.size())
 	{
 		LOG.Add("InstancedMatrices size and TransformedInstancedMatrices size are not equal in FEInstancedSystem::UpdateMatrix", "FE_LOG_RENDERING", FE_LOG_ERROR);
 		return;
 	}
 
-	for (size_t i = 0; i < InstancedComponent.InstancedElementsData[BufferIndex]->InstancedMatrices.size(); i++)
+	FEEntity* EntityWithGameModel = GetEntityWithGameModelComponent(ElementData->EntityIDWithGameModelComponent);
+	if (EntityWithGameModel == nullptr)
+		return;
+
+	FEGameModel* GameModel = EntityWithGameModel->GetComponent<FEGameModelComponent>().GetGameModel();
+	if (GameModel == nullptr || GameModel->GetMesh() == nullptr)
+		return;
+
+	// Billboard or other LOD can be bigger than the main mesh.
+	FEAABB MeshAABB = GameModel->GetMesh()->GetAABB().Transform(glm::mat4(1.0f));
+	for (size_t i = 1; i < GameModel->GetMaxLODCount(); i++)
 	{
-		InstancedComponent.InstancedElementsData[BufferIndex]->TransformedInstancedMatrices[i] = TransformComponent.GetWorldMatrix() * InstancedComponent.InstancedElementsData[BufferIndex]->InstancedMatrices[i];
-		InstancedComponent.InstancedElementsData[BufferIndex]->InstancePositions[i] = InstancedComponent.InstancedElementsData[BufferIndex]->TransformedInstancedMatrices[i][3];
+		if (GameModel->GetLODMesh(i) != nullptr)
+			MeshAABB = MeshAABB.Merge(GameModel->GetLODMesh(i)->GetAABB());
 	}
 
-	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, InstancedComponent.InstancedElementsData[BufferIndex]->SourceDataBuffer));
-	FE_GL_ERROR(glBufferData(GL_SHADER_STORAGE_BUFFER, InstancedComponent.InstanceCount * sizeof(glm::mat4), InstancedComponent.InstancedElementsData[BufferIndex]->TransformedInstancedMatrices.data(), GL_DYNAMIC_DRAW));
+	const glm::mat4 EntityWorldMatrix = TransformComponent.GetWorldMatrix();
 
-	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, InstancedComponent.InstancedElementsData[BufferIndex]->PositionsBuffer));
-	FE_GL_ERROR(glBufferData(GL_SHADER_STORAGE_BUFFER, InstancedComponent.InstanceCount * sizeof(float) * 3, InstancedComponent.InstancedElementsData[BufferIndex]->InstancePositions.data(), GL_DYNAMIC_DRAW));
+	ElementData->AllInstancesAABB = FEAABB();
+	for (size_t i = 0; i < ElementData->InstancedMatrices.size(); i++)
+	{
+		ElementData->TransformedInstancedMatrices[i] = EntityWorldMatrix * ElementData->InstancedMatrices[i];
+
+		FEAABB InstanceAABB(MeshAABB, ElementData->TransformedInstancedMatrices[i]);
+		ElementData->InstanceAABBCenters[i] = InstanceAABB.GetCenter();
+		// Culling shader compares it with the distance to a plane, that is why it is negative.
+		ElementData->InstancedAABBSizes[i] = -glm::length(InstanceAABB.GetSize()) / 2.0f;
+		ElementData->AllInstancesAABB = ElementData->AllInstancesAABB.Merge(InstanceAABB);
+	}
+
+	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, ElementData->SourceDataBuffer));
+	FE_GL_ERROR(glBufferData(GL_SHADER_STORAGE_BUFFER, InstancedComponent.InstanceCount * sizeof(glm::mat4), ElementData->TransformedInstancedMatrices.data(), GL_DYNAMIC_DRAW));
+
+	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, ElementData->AABBCentersBuffer));
+	FE_GL_ERROR(glBufferData(GL_SHADER_STORAGE_BUFFER, InstancedComponent.InstanceCount * sizeof(float) * 3, ElementData->InstanceAABBCenters.data(), GL_DYNAMIC_DRAW));
+
+	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, ElementData->AABBSizesBuffer));
+	FE_GL_ERROR(glBufferData(GL_SHADER_STORAGE_BUFFER, InstancedComponent.InstanceCount * sizeof(float), ElementData->InstancedAABBSizes.data(), GL_DYNAMIC_DRAW));
 }
 
 void FEInstancedSystem::Render(FEEntity* Entity, FEGameModelComponent& GameModelComponent, size_t BufferIndex)
@@ -881,7 +884,7 @@ void FEInstancedSystem::DeleteIndividualInstance(FEEntity* Entity, const size_t 
 		InstancedComponent.InstancedElementsData[i]->InstancedAABBSizes.erase(InstancedComponent.InstancedElementsData[i]->InstancedAABBSizes.begin() + InstanceIndex);
 		InstancedComponent.InstancedElementsData[i]->InstancedMatrices.erase(InstancedComponent.InstancedElementsData[i]->InstancedMatrices.begin() + InstanceIndex);
 		InstancedComponent.InstancedElementsData[i]->TransformedInstancedMatrices.erase(InstancedComponent.InstancedElementsData[i]->TransformedInstancedMatrices.begin() + InstanceIndex);
-		InstancedComponent.InstancedElementsData[i]->InstancePositions.erase(InstancedComponent.InstancedElementsData[i]->InstancePositions.begin() + InstanceIndex);
+		InstancedComponent.InstancedElementsData[i]->InstanceAABBCenters.erase(InstancedComponent.InstancedElementsData[i]->InstanceAABBCenters.begin() + InstanceIndex);
 
 		for (size_t j = 0; j < GameModelComponent.GetGameModel()->GetMaxLODCount(); j++)
 		{
@@ -943,8 +946,6 @@ void FEInstancedSystem::ModifyIndividualInstance(FEEntity* Entity, const size_t 
 
 		if (InstancedComponent.IndividualInstancedAABB.size() > InstanceIndex)
 			InstancedComponent.IndividualInstancedAABB[InstanceIndex] = FEAABB(GameModelComponent.GetGameModel()->GetMesh()->GetAABB(), NewMatrix);
-		InstancedComponent.InstancedElementsData[i]->InstancedAABBSizes[InstanceIndex] = -FEAABB(GameModelComponent.GetGameModel()->GetMesh()->GetAABB(), NewMatrix).GetLongestAxisLength();
-
 	}
 
 	InstancedComponent.bDirtyFlag = true;
@@ -1060,7 +1061,7 @@ void FEInstancedSystem::ClearInstance(FEEntity* Entity)
 		InstancedComponent.InstancedElementsData[i]->InstancedAABBSizes.resize(0);
 		InstancedComponent.InstancedElementsData[i]->InstancedMatrices.resize(0);
 		InstancedComponent.InstancedElementsData[i]->TransformedInstancedMatrices.resize(0);
-		InstancedComponent.InstancedElementsData[i]->InstancePositions.resize(0);
+		InstancedComponent.InstancedElementsData[i]->InstanceAABBCenters.resize(0);
 	}
 	InstancedComponent.Modifications.clear();
 
@@ -1243,6 +1244,9 @@ void FEInstancedSystem::CheckDirtyFlag(FEEntity* Entity)
 
 	if (InstancedComponent.bDirtyFlag)
 	{
+		UpdateMatrices(Entity);
+		TransformComponent.SetDirtyFlag(false);
+
 		UpdateBuffers(Entity);
 		InstancedComponent.bDirtyFlag = false;
 		InitializeGPUCullingBuffers(Entity);
@@ -1270,12 +1274,6 @@ void FEInstancedSystem::CheckDirtyFlag(FEEntity* Entity)
 			FEGameModelComponent& GameModelComponent = Entity->GetComponent<FEGameModelComponent>();
 			GameModelComponent.GetGameModel()->SetDirtyFlag(false);
 		}
-	}
-
-	if (TransformComponent.IsDirty())
-	{
-		TransformComponent.SetDirtyFlag(false);
-		UpdateMatrices(Entity);
 	}
 }
 
@@ -1496,57 +1494,5 @@ void FEInstancedSystem::ForceUpdateAABB(FEEntity* Entity)
 		return;
 	}
 
-	FETransformComponent& TransformComponent = Entity->GetComponent<FETransformComponent>();
-	FEInstancedComponent& InstancedComponent = Entity->GetComponent<FEInstancedComponent>();
-	FEGameModelComponent& GameModelComponent = Entity->GetComponent<FEGameModelComponent>();
-
-	size_t CurrentBufferIndex = 0;
-	if (Entity->HasComponent<FEPrefabInstanceComponent>())
-	{
-		InstancedComponent.InstancedElementsData[CurrentBufferIndex]->AllInstancesAABB = FEAABB();
-
-		FEPrefabInstanceComponent& PrefabInstanceComponent = Entity->GetComponent<FEPrefabInstanceComponent>();
-		FEScene* PrefabScene = PrefabInstanceComponent.GetPrefab()->GetScene();
-
-		std::vector<FEUUID> AllPrefabEntities = PrefabScene->GetEntityIDListWithComponent<FEGameModelComponent>();
-		for (size_t i = 0; i < AllPrefabEntities.size(); i++)
-		{
-			FEEntity* CurrentPrefabEntity = PrefabScene->GetEntity(AllPrefabEntities[i]);
-			if (CurrentPrefabEntity != nullptr)
-			{
-				FEGameModelComponent& GameModelComponent = CurrentPrefabEntity->GetComponent<FEGameModelComponent>();
-				glm::vec3 Position = TransformComponent.GetPosition();
-				for (size_t i = 0; i < InstancedComponent.InstanceCount; i++)
-				{
-					glm::mat4 MatrixWithoutTranslation = InstancedComponent.InstancedElementsData[CurrentBufferIndex]->TransformedInstancedMatrices[i];
-					MatrixWithoutTranslation[3][0] -= Position.x;
-					MatrixWithoutTranslation[3][1] -= Position.y;
-					MatrixWithoutTranslation[3][2] -= Position.z;
-
-					InstancedComponent.InstancedElementsData[CurrentBufferIndex]->AllInstancesAABB = InstancedComponent.InstancedElementsData[CurrentBufferIndex]->AllInstancesAABB.Merge(GameModelComponent.GetGameModel()->Mesh->AABB.Transform(MatrixWithoutTranslation));
-				}
-				CurrentBufferIndex++;
-			}
-		}
-	}
-	else
-	{
-		InstancedComponent.InstancedElementsData[CurrentBufferIndex]->AllInstancesAABB = FEAABB();
-
-		auto& InstancedElementData = InstancedComponent.InstancedElementsData[CurrentBufferIndex];
-		FEAABB MeshAABB = GameModelComponent.GetGameModel()->GetMesh()->GetAABB();
-		glm::vec3 Position = TransformComponent.GetPosition();
-		for (size_t i = 0; i < InstancedComponent.InstanceCount; i++)
-		{
-			glm::mat4 MatrixWithoutTranslation = InstancedComponent.InstancedElementsData[CurrentBufferIndex]->TransformedInstancedMatrices[i];
-			MatrixWithoutTranslation[3][0] -= Position.x;
-			MatrixWithoutTranslation[3][1] -= Position.y;
-			MatrixWithoutTranslation[3][2] -= Position.z;
-
-			InstancedElementData->AllInstancesAABB = InstancedElementData->AllInstancesAABB.Merge(MeshAABB.Transform(MatrixWithoutTranslation));
-		}
-	}
-
-	TransformComponent.SetDirtyFlag(true);
-	GetAABB(Entity);
+	UpdateMatrices(Entity);
 }

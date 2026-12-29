@@ -559,7 +559,6 @@ void FERenderer::SimplifiedRender(FEScene* CurrentScene, FEEntity* MainCameraEnt
 	this->CurrentCameraRenderingData = CurrentCameraRenderingData;
 	FECameraComponent& CurrentCameraComponent = MainCameraEntity->GetComponent<FECameraComponent>();
 	FETransformComponent& CurrentCameraTransformComponent = MainCameraEntity->GetComponent<FETransformComponent>();
-	CurrentCameraComponent.UpdateFrustum();
 
 	CurrentCameraRenderingData->SceneToTextureFB->Bind();
 	SetGLViewport(0, 0, CurrentCameraRenderingData->SceneToTextureFB->GetWidth(), CurrentCameraRenderingData->SceneToTextureFB->GetHeight());
@@ -903,8 +902,6 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 
 	FECameraComponent& CurrentCameraComponent = MainCameraEntity->GetComponent<FECameraComponent>();
 	FETransformComponent& CurrentCameraTransformComponent = MainCameraEntity->GetComponent<FETransformComponent>();
-
-	CurrentCameraComponent.UpdateFrustum();
 
 	LastTestTime = TestTime;
 	TestTime = 0.0f;
@@ -2372,10 +2369,7 @@ void FERenderer::ForceShader(FEShader* Shader)
 
 void FERenderer::UpdateGPUCullingFrustum(FEEntity* Camera)
 {
-	float* FrustumBufferData = static_cast<float*>(glMapNamedBufferRange(FrustumInfoBuffer, 0, sizeof(float) * (32),
-	                                                                     GL_MAP_WRITE_BIT |
-	                                                                     GL_MAP_INVALIDATE_BUFFER_BIT |
-	                                                                     GL_MAP_UNSYNCHRONIZED_BIT));
+	float* FrustumBufferData = static_cast<float*>(glMapNamedBufferRange(FrustumInfoBuffer, 0, sizeof(float) * (32), GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT));
 
 	FECameraComponent& CurrentCameraComponent = Camera->GetComponent<FECameraComponent>();
 	FETransformComponent& CurrentCameraTransformComponent = Camera->GetComponent<FETransformComponent>();
@@ -2431,7 +2425,7 @@ void FERenderer::GPUCullingIndividual(FEEntity* EntityWithInstancedComponent, FE
 	FrustumCullingShader->LoadUniformsDataToGPU();
 
 	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, InstancedComponent.InstancedElementsData[BufferIndex]->SourceDataBuffer));
-	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, InstancedComponent.InstancedElementsData[BufferIndex]->PositionsBuffer));
+	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, InstancedComponent.InstancedElementsData[BufferIndex]->AABBCentersBuffer));
 	// TO DO: Check if frustum is updated for each camera.
 	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, FrustumInfoBuffer));
 	FE_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, InstancedComponent.InstancedElementsData[BufferIndex]->LODBuffers[0]));
@@ -2771,9 +2765,6 @@ std::vector<FELine> FERenderer::GetFrustumLines(FEEntity* Camera, glm::vec3 Colo
 		return Result;
 
 	FECameraComponent& CurrentCameraComponent = Camera->GetComponent<FECameraComponent>();
-	// Camera could be inactive, so we should force update frustum.
-	CurrentCameraComponent.UpdateFrustum();
-
 	Result = CurrentCameraComponent.GetFrustum().GetFrustumLines(Color, LineWidth);
 	return Result;
 }
