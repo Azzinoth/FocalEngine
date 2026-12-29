@@ -169,6 +169,7 @@ vec3 fresnelSchlick(float cosTheta, vec3 F0)
 vec3 directionalLightColor(vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 baseColor);
 vec3 pointLightColor(FELight light, vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 baseColor);
 vec3 spotLightColor(FELight light, vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 baseColor);
+bool IsInsideShadowMap(vec3 PositionInShadowMap);
 float shadowCalculationCSM0(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir);
 float shadowCalculationCSM1(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir);
 float shadowCalculationCSM2(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir);
@@ -266,7 +267,7 @@ void main(void)
 		float distanceToCam = length(FECameraPosition - getWorldPosition());
 
 		// CSM0
-		if (distanceToCam <= directionalLight.CSMSizes[0])
+		if (distanceToCam <= directionalLight.CSMSizes[0] && IsInsideShadowMap((directionalLight.CSM0 * vec4(getWorldPosition(), 1.0)).xyz * 0.5 + 0.5))
 		{
 			outColor = vec4(0.0, 1.0, 0.0, 1.0);
 			return;
@@ -275,7 +276,7 @@ void main(void)
 		// CSM1
 		if (directionalLight.activeCascades > 1)
 		{
-			if (distanceToCam <= directionalLight.CSMSizes[1])
+			if (distanceToCam <= directionalLight.CSMSizes[1] && IsInsideShadowMap((directionalLight.CSM1 * vec4(getWorldPosition(), 1.0)).xyz * 0.5 + 0.5))
 			{
 				outColor = vec4(0.0, 0.0, 1.0, 1.0);
 				return;
@@ -285,7 +286,7 @@ void main(void)
 		// CSM2
 		if (directionalLight.activeCascades > 2)
 		{
-			if (distanceToCam <= directionalLight.CSMSizes[2])
+			if (distanceToCam <= directionalLight.CSMSizes[2] && IsInsideShadowMap((directionalLight.CSM2 * vec4(getWorldPosition(), 1.0)).xyz * 0.5 + 0.5))
 			{
 				outColor = vec4(1.0, 1.0, 0.0, 1.0);
 				return;
@@ -295,7 +296,7 @@ void main(void)
 		// CSM3
 		if (directionalLight.activeCascades > 3)
 		{
-			if (distanceToCam <= directionalLight.CSMSizes[3])
+			if (distanceToCam <= directionalLight.CSMSizes[3] && IsInsideShadowMap((directionalLight.CSM3 * vec4(getWorldPosition(), 1.0)).xyz * 0.5 + 0.5))
 			{
 				outColor = vec4(1.0, 0.0, 0.0, 1.0);
 				return;
@@ -363,7 +364,7 @@ float quick_hash(vec2 pos)
 	return fract(sin(dot(pos * 19.19, vec2(49.5791, 97.413))) * 49831.189237);
 }
 
-float getBias(vec3 normal, vec3 lightDir)
+float getBias(vec3 normal, vec3 lightDir, mat4 ShadowMapMatrix)
 {
 	if (directionalLight.biasFixed != -1)
 	{
@@ -371,10 +372,23 @@ float getBias(vec3 normal, vec3 lightDir)
 	}
 	else
 	{
-		float minBias = 0.001 * directionalLight.biasVariableIntensity;
-		float baseBias = 0.002 * directionalLight.biasVariableIntensity;
-		return max(baseBias * (1.0 - dot(normal, lightDir)), minBias);
+		// Projection is orthographic, so length of a row of the matrix is 2 divided by size of the shadow map in meters.
+		mat3 Rows = transpose(mat3(ShadowMapMatrix));
+		float PixelSize = 2.0 / (min(length(Rows[0]), length(Rows[1])) * textureSize(CSM0, 0).x);
+		float DepthRange = 2.0 / length(Rows[2]);
+
+		float LightCos = clamp(dot(normal, lightDir), 0.1, 1.0);
+		float Slope = sqrt(1.0 - LightCos * LightCos) / LightCos;
+		float BlurRadiusInPixels = 1.3 * shadowBlurFactor + 0.7;
+		return directionalLight.biasVariableIntensity * PixelSize * BlurRadiusInPixels * (Slope + 0.5) / DepthRange;
 	}
+}
+
+// Shadow maps repeat outside of their area.
+bool IsInsideShadowMap(vec3 PositionInShadowMap)
+{
+	vec2 BorderForBlur = 2.0 * shadowBlurFactor / textureSize(CSM0, 0);
+	return all(greaterThan(PositionInShadowMap, vec3(BorderForBlur, 0.0))) && all(lessThan(PositionInShadowMap, vec3(1.0 - BorderForBlur, 1.0)));
 }
 
 float shadowCalculationCSM0(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir)
@@ -386,7 +400,7 @@ float shadowCalculationCSM0(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir)
     projCoords = projCoords * 0.5 + 0.5;
 	float closestDepth = texture(CSM0, projCoords.xy).r;
 	float currentDepth = projCoords.z;
-	float bias = getBias(normal, lightDir);
+	float bias = getBias(normal, lightDir, directionalLight.CSM0);
 	vec2 texelSize = 1.0 / textureSize(CSM0, 0);
 
 	mat2 disk_rotation;
@@ -416,7 +430,7 @@ float shadowCalculationCSM1(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir)
     projCoords = projCoords * 0.5 + 0.5;
 	float closestDepth = texture(CSM1, projCoords.xy).r;
 	float currentDepth = projCoords.z;
-	float bias = getBias(normal, lightDir);
+	float bias = getBias(normal, lightDir, directionalLight.CSM1);
 	vec2 texelSize = 1.0 / textureSize(CSM1, 0);
 	
 	mat2 disk_rotation;
@@ -445,7 +459,7 @@ float shadowCalculationCSM2(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir)
     projCoords = projCoords * 0.5 + 0.5;
 	float closestDepth = texture(CSM2, projCoords.xy).r;
 	float currentDepth = projCoords.z;
-	float bias = getBias(normal, lightDir);
+	float bias = getBias(normal, lightDir, directionalLight.CSM2);
 	vec2 texelSize = 1.0 / textureSize(CSM2, 0);
 
 	mat2 disk_rotation;
@@ -474,7 +488,7 @@ float shadowCalculationCSM3(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir)
     projCoords = projCoords * 0.5 + 0.5;
 	float closestDepth = texture(CSM3, projCoords.xy).r;
 	float currentDepth = projCoords.z;
-	float bias = getBias(normal, lightDir);
+	float bias = getBias(normal, lightDir, directionalLight.CSM3);
 	vec2 texelSize = 1.0 / textureSize(CSM3, 0);
 
 	mat2 disk_rotation;
@@ -561,7 +575,7 @@ vec3 directionalLightColor(vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 ba
 	vec4 vertexInLightSpace = directionalLight.CSM0 * vec4(getWorldPosition(), 1.0);
 	vec3 projCoords = vertexInLightSpace.xyz / vertexInLightSpace.w;
     projCoords = projCoords * 0.5 + 0.5;
-	if (distanceToCam <= directionalLight.CSMSizes[0])
+	if (distanceToCam <= directionalLight.CSMSizes[0] && IsInsideShadowMap(projCoords))
 	{
 		shadow = shadowCalculationCSM0(vertexInLightSpace, normal, lightDirection);
 		return (Lo * (1.0 - shadow));
@@ -573,7 +587,7 @@ vec3 directionalLightColor(vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 ba
 		vertexInLightSpace = directionalLight.CSM1 * vec4(getWorldPosition(), 1.0);
 		projCoords = vertexInLightSpace.xyz / vertexInLightSpace.w;
 		projCoords = projCoords * 0.5 + 0.5;
-		if (distanceToCam <= directionalLight.CSMSizes[1])
+		if (distanceToCam <= directionalLight.CSMSizes[1] && IsInsideShadowMap(projCoords))
 		{
 			shadow = shadowCalculationCSM1(vertexInLightSpace, normal, lightDirection);
 			return (Lo * (1.0 - shadow));
@@ -586,7 +600,7 @@ vec3 directionalLightColor(vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 ba
 		vertexInLightSpace = directionalLight.CSM2 * vec4(getWorldPosition(), 1.0);
 		projCoords = vertexInLightSpace.xyz / vertexInLightSpace.w;
 		projCoords = projCoords * 0.5 + 0.5;
-		if (distanceToCam <= directionalLight.CSMSizes[2])
+		if (distanceToCam <= directionalLight.CSMSizes[2] && IsInsideShadowMap(projCoords))
 		{
 			shadow = shadowCalculationCSM2(vertexInLightSpace, normal, lightDirection);
 			return (Lo * (1.0 - shadow));
@@ -599,11 +613,13 @@ vec3 directionalLightColor(vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 ba
 		vertexInLightSpace = directionalLight.CSM3 * vec4(getWorldPosition(), 1.0);
 		projCoords = vertexInLightSpace.xyz / vertexInLightSpace.w;
 		projCoords = projCoords * 0.5 + 0.5;
-		if (distanceToCam <= directionalLight.CSMSizes[3])
+		if (distanceToCam <= directionalLight.CSMSizes[3] && IsInsideShadowMap(projCoords))
 		{
 			shadow = shadowCalculationCSM3(vertexInLightSpace, normal, lightDirection);
 			// fading of last cascade
 			shadow *= clamp((directionalLight.CSMSizes[3] - distanceToCam) / (directionalLight.CSMSizes[3] * 0.1), 0.0, 1.0);
+			vec2 distanceToBorder = min(projCoords.xy, 1.0 - projCoords.xy);
+			shadow *= clamp(min(distanceToBorder.x, distanceToBorder.y) / 0.05, 0.0, 1.0);
 			return (Lo * (1.0 - shadow));
 		}
 	}

@@ -484,7 +484,7 @@ void FERenderer::RenderGameModelComponentWithInstanced(FEEntity* Entity, FEEntit
 	if (bReloadUniformBlocks)
 		LoadUniformBlocks(Entity->ParentScene);
 
-	GPUCulling(Entity, GameModelComponent, Camera, PrefabIndex);
+	GPUCulling(Entity, GameModelComponent, Camera, PrefabIndex, bShadowMap);
 
 	FEGameModel* CurrentGameModel = GameModelComponent.GetGameModel();
 	FEShader* OriginalShader = CurrentGameModel->GetMaterial()->Shader;
@@ -975,6 +975,9 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 			const glm::mat4 OldViewMatrix = CurrentCameraComponent.GetViewMatrix();
 			const glm::mat4 OldProjectionMatrix = CurrentCameraComponent.GetProjectionMatrix();
 
+			// Objects between the light and the shadow map are drawn on its near plane instead of being clipped.
+			FE_GL_ERROR(glEnable(GL_DEPTH_CLAMP));
+
 			for (size_t i = 0; i < static_cast<size_t>(LightComponent.ActiveCascades); i++)
 			{
 				if (LightComponent.CascadeData[i].FrameBuffer == nullptr)
@@ -989,7 +992,7 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 
 				SetGLViewport(0, 0, LightComponent.CascadeData[i].FrameBuffer->GetWidth(), LightComponent.CascadeData[i].FrameBuffer->GetHeight());
 
-				UpdateGPUCullingFrustum(MainCameraEntity);
+				UpdateGPUCullingFrustum(MainCameraEntity, true);
 
 				LightComponent.CascadeData[i].FrameBuffer->Bind();
 				FE_GL_ERROR(glClear(GL_DEPTH_BUFFER_BIT));
@@ -1108,6 +1111,8 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 						break;
 				}
 			}
+
+			FE_GL_ERROR(glDisable(GL_DEPTH_CLAMP));
 
 			CurrentCameraTransformComponent.SetPosition(OldCameraPosition, FE_WORLD_SPACE);
 			CurrentCameraComponent.ViewMatrix = OldViewMatrix;
@@ -2367,7 +2372,7 @@ void FERenderer::ForceShader(FEShader* Shader)
 	ShaderToForce = Shader;
 }
 
-void FERenderer::UpdateGPUCullingFrustum(FEEntity* Camera)
+void FERenderer::UpdateGPUCullingFrustum(FEEntity* Camera, bool bShadowMap)
 {
 	float* FrustumBufferData = static_cast<float*>(glMapNamedBufferRange(FrustumInfoBuffer, 0, sizeof(float) * (32), GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT));
 
@@ -2379,7 +2384,16 @@ void FERenderer::UpdateGPUCullingFrustum(FEEntity* Camera)
 
 	for (size_t i = 0; i < Coefficients.size(); i++)
 		FrustumBufferData[i] = Coefficients[i];
-	
+
+	if (bShadowMap)
+	{
+		// Near plane is the last one, objects closer to the light also cast shadows.
+		for (size_t i = 20; i < 23; i++)
+			FrustumBufferData[i] = 0.0f;
+
+		FrustumBufferData[23] = std::numeric_limits<float>::max();
+	}
+
 	FrustumBufferData[24] = CurrentCameraTransformComponent.GetPosition(FE_WORLD_SPACE)[0];
 	FrustumBufferData[25] = CurrentCameraTransformComponent.GetPosition(FE_WORLD_SPACE)[1];
 	FrustumBufferData[26] = CurrentCameraTransformComponent.GetPosition(FE_WORLD_SPACE)[2];
@@ -2387,13 +2401,13 @@ void FERenderer::UpdateGPUCullingFrustum(FEEntity* Camera)
 	FE_GL_ERROR(glUnmapNamedBuffer(FrustumInfoBuffer));
 }
 
-void FERenderer::GPUCulling(FEEntity* EntityWithInstancedComponent, FEGameModelComponent& GameModelComponent, FEEntity* Camera, size_t PrefabIndex)
+void FERenderer::GPUCulling(FEEntity* EntityWithInstancedComponent, FEGameModelComponent& GameModelComponent, FEEntity* Camera, size_t PrefabIndex, bool bShadowMap)
 {
 	if (bFreezeCulling)
 		return;
 
 	INSTANCED_RENDERING_SYSTEM.CheckDirtyFlag(EntityWithInstancedComponent);
-	UpdateGPUCullingFrustum(Camera);
+	UpdateGPUCullingFrustum(Camera, bShadowMap);
 	GPUCullingIndividual(EntityWithInstancedComponent, GameModelComponent, Camera, PrefabIndex);
 }
 

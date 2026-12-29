@@ -23,17 +23,19 @@ float height(float u, float v)
 
 // frustum_edge should be 1, but I gave additional 10% for less aggressive culling. 
 #define f 1.1
-// Checks if a segment is at least partially inside the frustum
-bool segmentInFrustum(vec4 p1, vec4 p2)
+// Patch is outside when all of its corners are beyond the same side of the frustum.
+// Near plane is not checked, everything closer to the light also casts shadows.
+bool IsPatchInFrustum(vec4 Corners[4])
 {
-	p1 = p1 / p1.w;
-	p2 = p2 / p2.w;
+	ivec3 CornersBeyondMax = ivec3(0);
+	ivec2 CornersBeyondMin = ivec2(0);
+	for (int i = 0; i < 4; i++)
+	{
+		CornersBeyondMax += ivec3(greaterThan(Corners[i].xyz, vec3(f * Corners[i].w)));
+		CornersBeyondMin += ivec2(lessThan(Corners[i].xy, vec2(-f * Corners[i].w)));
+	}
 
-	if (((p1.x < -f || p1.x > f) || (p1.y < -f || p1.y > f) || (p1.z < -f || p1.z > f)) &&
-	    ((p2.x < -f || p2.x > f) || (p2.y < -f || p2.y > f) || (p2.z < -f || p2.z > f)))
-		return false;
-	else
-		return true;
+	return all(lessThan(CornersBeyondMax, ivec3(4))) && all(lessThan(CornersBeyondMin, ivec2(4)));
 }
 
 void main(void)
@@ -51,10 +53,7 @@ void main(void)
 		patchPointsPosition[2] = FEPVMMatrix * patchPointsPosition[2];
 		patchPointsPosition[3] = FEPVMMatrix * patchPointsPosition[3];
 
-		if (segmentInFrustum(patchPointsPosition[0], patchPointsPosition[0+1]) ||
-			segmentInFrustum(patchPointsPosition[0], patchPointsPosition[0+2]) ||
-			segmentInFrustum(patchPointsPosition[0+2], patchPointsPosition[0+3]) ||
-			segmentInFrustum(patchPointsPosition[0+3], patchPointsPosition[0+1]))
+		if (IsPatchInFrustum(patchPointsPosition))
 		{
 			vec4 p0 = FEPVMMatrix * gl_in[0].gl_Position;
 			vec4 p1 = FEPVMMatrix * gl_in[1].gl_Position;

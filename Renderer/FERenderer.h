@@ -268,8 +268,8 @@ namespace FocalEngine
 		GLuint FrustumInfoBuffer = 0;
 		GLuint CullingLODCountersBuffer = 0;
 
-		void UpdateGPUCullingFrustum(FEEntity* Camera);
-		void GPUCulling(FEEntity* EntityWithInstancedComponent, FEGameModelComponent& GameModelComponent, FEEntity* Camera, size_t PrefabIndex = 0);
+		void UpdateGPUCullingFrustum(FEEntity* Camera, bool bShadowMap = false);
+		void GPUCulling(FEEntity* EntityWithInstancedComponent, FEGameModelComponent& GameModelComponent, FEEntity* Camera, size_t PrefabIndex = 0, bool bShadowMap = false);
 		void GPUCullingIndividual(FEEntity* EntityWithInstancedComponent, FEGameModelComponent& GameModelComponent, FEEntity* Camera, size_t BufferIndex);
 
 		bool bUseOcclusionCulling = true;

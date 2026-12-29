@@ -472,7 +472,9 @@ void FECameraSystem::PointCameraAt(FEEntity* CameraEntity, glm::vec3 Target, glm
 	glm::mat4 NewViewMatrix = glm::mat4(1.0f);
 
 	glm::dvec3 CurrentPosition = TransformComponent.GetPosition(FE_WORLD_SPACE);
-	NewViewMatrix = glm::lookAt(CurrentPosition, glm::dvec3(0.0f), glm::dvec3(0, 1, 0));
+	// Camera that is already at the target keeps looking forward.
+	if (CurrentPosition != glm::dvec3(0.0))
+		NewViewMatrix = glm::lookAt(CurrentPosition, glm::dvec3(0.0f), glm::dvec3(0, 1, 0));
 
 	NewViewMatrix = glm::translate(NewViewMatrix, -Target);
 	CurrentPosition += Target;
