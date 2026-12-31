@@ -242,8 +242,14 @@ FETexture* FEResourceManager::LoadPNGTexture(const std::string& FilePath, const 
 
 void FEResourceManager::SaveFETexture(FETexture* Texture, const std::string& FilePath)
 {
-	const GLenum TextureTarget = (Texture->Type == FE_TEXTURE_TYPE::FE_TEXTURE_3D) ? GL_TEXTURE_3D : GL_TEXTURE_2D;
-	FE_GL_ERROR(glBindTexture(TextureTarget, Texture->TextureID));
+	const bool bCompressed = Texture->InternalFormat == GL_COMPRESSED_RGBA_S3TC_DXT1_EXT || Texture->InternalFormat == GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
+	if (Texture->Type == FE_TEXTURE_TYPE::FE_TEXTURE_CUBE && !bCompressed)
+	{
+		LOG.Add("FEResourceManager::SaveFETexture only compressed cube textures are supported", "FE_LOG_SAVING", FE_LOG_ERROR);
+		return;
+	}
+
+	FE_GL_ERROR(glBindTexture(Texture->GetGLTarget(), Texture->TextureID));
 
 	GLint ImageSize = 0;
 	std::fstream File;
@@ -296,6 +302,29 @@ void FEResourceManager::SaveFETexture(FETexture* Texture, const std::string& Fil
 
 	const int MaxDimension = std::max(Texture->Width, Texture->Height);
 	const size_t MipmapCount = static_cast<size_t>(floor(log2(MaxDimension)) + 1);
+
+	if (Texture->Type == FE_TEXTURE_TYPE::FE_TEXTURE_CUBE)
+	{
+		// Size that driver returns can be the size of all sides. These formats store blocks of 4 x 4 pixels.
+		const int BlockSize = Texture->InternalFormat == GL_COMPRESSED_RGBA_S3TC_DXT1_EXT ? 8 : 16;
+		for (int Side = 0; Side < 6; Side++)
+		{
+			for (int Level = 0; Level < static_cast<int>(MipmapCount); Level++)
+			{
+				const int BlocksInRow = (std::max(Texture->Width >> Level, 1) + 3) / 4;
+				ImageSize = BlocksInRow * BlocksInRow * BlockSize;
+				std::vector<char> Pixels(ImageSize);
+				FE_GL_ERROR(glGetCompressedTexImage(GL_TEXTURE_CUBE_MAP_POSITIVE_X + Side, Level, Pixels.data()));
+
+				File.write((char*)&ImageSize, sizeof(int));
+				File.write(Pixels.data(), ImageSize);
+			}
+		}
+
+		File.close();
+		return;
+	}
+
 	char** PixelData = new char* [MipmapCount];
 
 	for (size_t i = 0; i < MipmapCount; i++)
@@ -702,7 +731,7 @@ FETexture* FEResourceManager::LoadFETextureInternal(char* FileData, std::string 
 	NewTexture->Depth = Depth;
 	NewTexture->Type = static_cast<FE_TEXTURE_TYPE>(TextureType);
 
-	const GLenum TextureTarget = (NewTexture->Type == FE_TEXTURE_TYPE::FE_TEXTURE_3D) ? GL_TEXTURE_3D : GL_TEXTURE_2D;
+	const GLenum TextureTarget = NewTexture->GetGLTarget();
 	FE_GL_ERROR(glBindTexture(TextureTarget, NewTexture->TextureID));
 
 	bool bMipmapsLoadedFromFile = false;
@@ -752,40 +781,49 @@ FETexture* FEResourceManager::LoadFETextureInternal(char* FileData, std::string 
 	{
 		const int MaxDimension = std::max(NewTexture->Width, NewTexture->Height);
 		const size_t MipmapCount = static_cast<size_t>(floor(log2(MaxDimension)) + 1);
-		FE_GL_ERROR(glTexStorage2D(GL_TEXTURE_2D, static_cast<int>(MipmapCount), NewTexture->InternalFormat, NewTexture->Width, NewTexture->Height));
+		FE_GL_ERROR(glTexStorage2D(TextureTarget, static_cast<int>(MipmapCount), NewTexture->InternalFormat, NewTexture->Width, NewTexture->Height));
 
-		// The file has every mipmap level, a level of a texture that is not square is never smaller than 1.
-		int MipmapWidth = NewTexture->Width;
-		int MipmapHeight = NewTexture->Height;
 		FE_GL_CLEAR_ERRORS();
 		bMipmapsLoadedFromFile = true;
-		for (size_t i = 0; i < MipmapCount; i++)
+		const bool bCubeTexture = NewTexture->Type == FE_TEXTURE_TYPE::FE_TEXTURE_CUBE;
+		const int SideCount = bCubeTexture ? 6 : 1;
+		for (int Side = 0; Side < SideCount; Side++)
 		{
-			const int Size = *(int*)(&FileData[CurrentShift]);
-			CurrentShift += 4;
+			const GLenum ImageTarget = bCubeTexture ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + Side : TextureTarget;
+			// The file has every mipmap level, a level of a texture that is not square is never smaller than 1.
+			int MipmapWidth = NewTexture->Width;
+			int MipmapHeight = NewTexture->Height;
+			for (size_t i = 0; i < MipmapCount; i++)
+			{
+				const int Size = *(int*)(&FileData[CurrentShift]);
+				CurrentShift += 4;
 
-			glCompressedTexSubImage2D(GL_TEXTURE_2D, static_cast<int>(i), 0, 0, MipmapWidth, MipmapHeight, NewTexture->InternalFormat, Size, static_cast<void*>(&FileData[CurrentShift]));
-			// Check if the mipmaps were loaded correctly, if not we will generate them later.
-			if (glGetError() != GL_NO_ERROR)
-				bMipmapsLoadedFromFile = false;
+				glCompressedTexSubImage2D(ImageTarget, static_cast<int>(i), 0, 0, MipmapWidth, MipmapHeight, NewTexture->InternalFormat, Size, static_cast<void*>(&FileData[CurrentShift]));
+				// Check if the mipmaps were loaded correctly, if not we will generate them later.
+				if (glGetError() != GL_NO_ERROR)
+					bMipmapsLoadedFromFile = false;
 
-			CurrentShift += Size;
-			MipmapWidth = std::max(MipmapWidth / 2, 1);
-			MipmapHeight = std::max(MipmapHeight / 2, 1);
+				CurrentShift += Size;
+				MipmapWidth = std::max(MipmapWidth / 2, 1);
+				MipmapHeight = std::max(MipmapHeight / 2, 1);
+			}
 		}
 	}
 
-	// These filter/wrap/mipmap parameters apply to 2D textures only, a 3D texture already set its own above.
+	// These filter/wrap/mipmap parameters apply to 2D and cube textures only, a 3D texture already set its own above.
 	if (NewTexture->Type != FE_TEXTURE_TYPE::FE_TEXTURE_3D)
 	{
 		NewTexture->SetFilterType(LoadedFilter);
 		NewTexture->SetUWrapType(LoadedUWrap);
 		NewTexture->SetVWrapType(LoadedVWrap);
+		if (NewTexture->Type == FE_TEXTURE_TYPE::FE_TEXTURE_CUBE)
+			NewTexture->SetWWrapType(LoadedRWrap);
+
 		if (bMipmapsLoadedFromFile)
 		{
 			NewTexture->bMipmappingEnabled = true;
-			FE_GL_ERROR(glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 16.0f));
-			FE_GL_ERROR(glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, 0.0f));
+			FE_GL_ERROR(glTexParameterf(TextureTarget, GL_TEXTURE_MAX_ANISOTROPY_EXT, 16.0f));
+			FE_GL_ERROR(glTexParameterf(TextureTarget, GL_TEXTURE_LOD_BIAS, 0.0f));
 		}
 		else
 		{
@@ -3691,6 +3729,12 @@ void FEResourceManager::ResizeTexture(FETexture* SourceTexture, const int Target
 		return;
 	}
 
+	if (SourceTexture->Type == FE_TEXTURE_TYPE::FE_TEXTURE_CUBE)
+	{
+		LOG.Add("FEResourceManager::ResizeTexture cube textures are not supported", "FE_LOG_GENERAL", FE_LOG_ERROR);
+		return;
+	}
+
 	if (TargetWidth <= 0 || TargetHeight <= 0 || TargetWidth > 8192 || TargetHeight > 8192)
 	{
 		LOG.Add("FEResourceManager::ResizeTexture unsupported target resolution", "FE_LOG_GENERAL", FE_LOG_ERROR);
@@ -4009,6 +4053,231 @@ FETexture* FEResourceManager::ImportTexture(const std::string& FilePath)
 	}
 
 	return Result;
+}
+
+static glm::vec3 GetCubeTextureDirection(const int Side, const float S, const float T)
+{
+	// S goes from the first to the last pixel of a row and T from the first to the last row, both from -1 to 1.
+	switch (Side)
+	{
+		case 0:
+			return glm::vec3(1.0f, -T, -S);
+		case 1:
+			return glm::vec3(-1.0f, -T, S);
+		case 2:
+			return glm::vec3(S, 1.0f, T);
+		case 3:
+			return glm::vec3(S, -1.0f, -T);
+		case 4:
+			return glm::vec3(S, -T, 1.0f);
+		default:
+			return glm::vec3(-S, -T, -1.0f);
+	}
+}
+
+static glm::vec4 ReadPanoramaColor(const unsigned char* Panorama, const int Width, const int Height, const glm::vec3& Direction)
+{
+	// Center of the panorama is -Z and its right half goes through +X.
+	const float X = (std::atan2(Direction.x, -Direction.z) / glm::two_pi<float>() + 0.5f) * Width - 0.5f;
+	const float Y = std::acos(glm::clamp(Direction.y / glm::length(Direction), -1.0f, 1.0f)) / glm::pi<float>() * Height - 0.5f;
+
+	const int Left = static_cast<int>(std::floor(X));
+	const int Top = static_cast<int>(std::floor(Y));
+	auto ReadPixel = [&](const int Column, const int Row) {
+		// Left and right borders of the panorama are the same place.
+		const size_t PixelIndex = static_cast<size_t>(glm::clamp(Row, 0, Height - 1)) * Width + (Column + Width) % Width;
+		return glm::vec4(Panorama[PixelIndex * 4], Panorama[PixelIndex * 4 + 1], Panorama[PixelIndex * 4 + 2], Panorama[PixelIndex * 4 + 3]);
+	};
+
+	const glm::vec4 TopColor = glm::mix(ReadPixel(Left, Top), ReadPixel(Left + 1, Top), X - Left);
+	const glm::vec4 BottomColor = glm::mix(ReadPixel(Left, Top + 1), ReadPixel(Left + 1, Top + 1), X - Left);
+	return glm::mix(TopColor, BottomColor, Y - Top);
+}
+
+static std::vector<unsigned char> ConvertPanoramaToCubeSides(const unsigned char* Panorama, const int Width, const int Height, const int SideSize)
+{
+	std::vector<unsigned char> SidesPixels(static_cast<size_t>(SideSize) * SideSize * 6 * 4);
+	// Side covers a quarter of the panorama, a side that is smaller than that needs more samples in each pixel.
+	const int SamplesPerAxis = std::max(2, static_cast<int>(std::ceil(Width / (SideSize * 2.0f))));
+
+	auto ConvertRows = [&](const int FirstRow, const int EndRow) {
+		for (int Row = FirstRow; Row < EndRow; Row++)
+		{
+			for (int Column = 0; Column < SideSize; Column++)
+			{
+				glm::vec4 Color = glm::vec4(0.0f);
+				for (int i = 0; i < SamplesPerAxis * SamplesPerAxis; i++)
+				{
+					const float S = (Column + (i % SamplesPerAxis + 0.5f) / SamplesPerAxis) / SideSize * 2.0f - 1.0f;
+					const float T = (Row % SideSize + (i / SamplesPerAxis + 0.5f) / SamplesPerAxis) / SideSize * 2.0f - 1.0f;
+					Color += ReadPanoramaColor(Panorama, Width, Height, GetCubeTextureDirection(Row / SideSize, S, T));
+				}
+				Color /= static_cast<float>(SamplesPerAxis * SamplesPerAxis);
+
+				const size_t PixelIndex = static_cast<size_t>(Row) * SideSize + Column;
+				for (int Channel = 0; Channel < 4; Channel++)
+					SidesPixels[PixelIndex * 4 + Channel] = static_cast<unsigned char>(Color[Channel] + 0.5f);
+			}
+		}
+	};
+
+	const int RowCount = SideSize * 6;
+	const int ThreadCount = std::max(1, std::min(static_cast<int>(THREAD_POOL.GetLogicalCoreCount()), RowCount));
+	std::vector<FEUUID> ThreadIDs;
+	for (int i = 0; i < ThreadCount; i++)
+	{
+		ThreadIDs.push_back(THREAD_POOL.CreateLightThread());
+		THREAD_POOL.ExecuteLightThread(ThreadIDs.back(), [&ConvertRows, RowCount, ThreadCount, i]() {
+			ConvertRows(RowCount * i / ThreadCount, RowCount * (i + 1) / ThreadCount);
+		});
+	}
+
+	for (size_t i = 0; i < ThreadIDs.size(); i++)
+		THREAD_POOL.WaitForLightThread(ThreadIDs[i]);
+
+	for (size_t i = 0; i < ThreadIDs.size(); i++)
+		THREAD_POOL.RemoveLightThread(ThreadIDs[i]);
+
+	return SidesPixels;
+}
+
+static std::vector<unsigned char> CutCubeSides(const unsigned char* Image, const int Width, const int SideSize, const std::vector<glm::ivec2>& SideCells)
+{
+	std::vector<unsigned char> SidesPixels(static_cast<size_t>(SideSize) * SideSize * 6 * 4);
+	for (int Side = 0; Side < 6; Side++)
+	{
+		// OpenGL keeps top and bottom sides mirrored vertically and other sides mirrored horizontally.
+		const bool bTopOrBottom = Side == 2 || Side == 3;
+		for (int Row = 0; Row < SideSize; Row++)
+		{
+			for (int Column = 0; Column < SideSize; Column++)
+			{
+				const int X = SideCells[Side].x * SideSize + (bTopOrBottom ? Column : SideSize - 1 - Column);
+				const int Y = SideCells[Side].y * SideSize + (bTopOrBottom ? SideSize - 1 - Row : Row);
+				const size_t PixelIndex = (static_cast<size_t>(Side) * SideSize + Row) * SideSize + Column;
+				memcpy(&SidesPixels[PixelIndex * 4], Image + (static_cast<size_t>(Y) * Width + X) * 4, 4);
+			}
+		}
+	}
+
+	return SidesPixels;
+}
+
+static bool IsUnfoldedCross(const unsigned char* Image, const int Width, const int SideSize)
+{
+	// Photo can have the same proportion, but cells around the sides of a cross are filled with one color.
+	const std::vector<glm::ivec2> EmptyCells = { glm::ivec2(0, 0), glm::ivec2(2, 0), glm::ivec2(3, 0), glm::ivec2(0, 2), glm::ivec2(2, 2), glm::ivec2(3, 2) };
+	const int MaxDifference = 8;
+	// Compression mixes colors of neighbor cells near their borders.
+	const int Border = std::min(4, SideSize / 4);
+	for (size_t i = 0; i < EmptyCells.size(); i++)
+	{
+		for (int Y = EmptyCells[i].y * SideSize + Border; Y < (EmptyCells[i].y + 1) * SideSize - Border; Y++)
+		{
+			for (int X = EmptyCells[i].x * SideSize + Border; X < (EmptyCells[i].x + 1) * SideSize - Border; X++)
+			{
+				for (int Channel = 0; Channel < 4; Channel++)
+				{
+					if (std::abs(Image[(static_cast<size_t>(Y) * Width + X) * 4 + Channel] - Image[Channel]) > MaxDifference)
+						return false;
+				}
+			}
+		}
+	}
+
+	return true;
+}
+
+FETexture* FEResourceManager::ConvertToCubeTexture(FETexture* SourceTexture)
+{
+	if (SourceTexture == nullptr)
+	{
+		LOG.Add("FEResourceManager::ConvertToCubeTexture SourceTexture is null", "FE_LOG_RESOURCE_MANAGER", FE_LOG_ERROR);
+		return nullptr;
+	}
+
+	if (SourceTexture->GetType() != FE_TEXTURE_TYPE::FE_TEXTURE_2D)
+	{
+		LOG.Add("FEResourceManager::ConvertToCubeTexture source texture is not 2D", "FE_LOG_RESOURCE_MANAGER", FE_LOG_ERROR);
+		return nullptr;
+	}
+
+	if (SourceTexture->InternalFormat != GL_RGBA &&
+		SourceTexture->InternalFormat != GL_COMPRESSED_RGBA_S3TC_DXT1_EXT &&
+		SourceTexture->InternalFormat != GL_COMPRESSED_RGBA_S3TC_DXT5_EXT)
+	{
+		LOG.Add("FEResourceManager::ConvertToCubeTexture InternalFormat is not supported", "FE_LOG_RESOURCE_MANAGER", FE_LOG_ERROR);
+		return nullptr;
+	}
+
+	const int Width = SourceTexture->Width;
+	const int Height = SourceTexture->Height;
+	// Some panoramas are one or two pixels away from the exact proportion.
+	const bool bPanorama = std::abs(Width - Height * 2) <= Width / 100;
+	const bool bRowOfSides = Width == Height * 6;
+	const bool bCrossProportion = Width * 3 == Height * 4;
+
+	int SideSize = 0;
+	std::vector<unsigned char> SidesPixels;
+	unsigned char* SourcePixels = bPanorama || bRowOfSides || bCrossProportion ? SourceTexture->GetRawData() : nullptr;
+	if (bPanorama)
+	{
+		GLint MaxSideSize = 0;
+		FE_GL_ERROR(glGetIntegerv(GL_MAX_CUBE_MAP_TEXTURE_SIZE, &MaxSideSize));
+		SideSize = glm::clamp(1 << std::max(0, static_cast<int>(std::round(std::log2(Width / 4.0f)))), 4, MaxSideSize);
+		SidesPixels = ConvertPanoramaToCubeSides(SourcePixels, Width, Height, SideSize);
+	}
+	else if (bRowOfSides)
+	{
+		// Order in the row: right, left, top, bottom, front, back.
+		SideSize = Height;
+		SidesPixels = CutCubeSides(SourcePixels, Width, SideSize, { glm::ivec2(0, 0), glm::ivec2(1, 0), glm::ivec2(2, 0), glm::ivec2(3, 0), glm::ivec2(5, 0), glm::ivec2(4, 0) });
+	}
+	else if (bCrossProportion && IsUnfoldedCross(SourcePixels, Width, Width / 4))
+	{
+		SideSize = Width / 4;
+		SidesPixels = CutCubeSides(SourcePixels, Width, SideSize, { glm::ivec2(2, 1), glm::ivec2(0, 1), glm::ivec2(1, 0), glm::ivec2(1, 2), glm::ivec2(3, 1), glm::ivec2(1, 1) });
+	}
+	delete[] SourcePixels;
+
+	if (SidesPixels.empty())
+	{
+		LOG.Add("FEResourceManager::ConvertToCubeTexture source texture is not a panorama (2:1), six sides in a row (6:1) or an unfolded cross (4:3)", "FE_LOG_RESOURCE_MANAGER", FE_LOG_ERROR);
+		return nullptr;
+	}
+
+	bool bUsingAlpha = false;
+	for (size_t i = 3; i < SidesPixels.size(); i += 4)
+	{
+		if (SidesPixels[i] != 255)
+		{
+			bUsingAlpha = true;
+			break;
+		}
+	}
+
+	FETexture* NewTexture = CreateTexture(SourceTexture->GetName() + "_Cube");
+	NewTexture->Type = FE_TEXTURE_TYPE::FE_TEXTURE_CUBE;
+	NewTexture->Width = SideSize;
+	NewTexture->Height = SideSize;
+	NewTexture->InternalFormat = bUsingAlpha ? GL_COMPRESSED_RGBA_S3TC_DXT5_EXT : GL_COMPRESSED_RGBA_S3TC_DXT1_EXT;
+	NewTexture->FileName = SourceTexture->FileName;
+
+	const int MipmapCount = static_cast<int>(floor(log2(SideSize)) + 1);
+	const size_t SideDataSize = static_cast<size_t>(SideSize) * SideSize * 4;
+	FE_GL_ERROR(glBindTexture(GL_TEXTURE_CUBE_MAP, NewTexture->TextureID));
+	FE_GL_ERROR(glTexStorage2D(GL_TEXTURE_CUBE_MAP, MipmapCount, NewTexture->InternalFormat, SideSize, SideSize));
+	for (int Side = 0; Side < 6; Side++)
+		FE_GL_ERROR(glTexSubImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + Side, 0, 0, 0, SideSize, SideSize, GL_RGBA, GL_UNSIGNED_BYTE, SidesPixels.data() + SideDataSize * Side));
+
+	NewTexture->SetFilterType(FE_TEXTURE_MINMAG_FILTER_TYPE::LINEAR);
+	NewTexture->SetMipmappingEnabled(true);
+	NewTexture->SetMipmapFilterType(FE_TEXTURE_MIPMAP_FILTER_TYPE::LINEAR);
+	NewTexture->SetUWrapType(FE_TEXTURE_WRAP_TYPE::CLAMP_TO_EDGE);
+	NewTexture->SetVWrapType(FE_TEXTURE_WRAP_TYPE::CLAMP_TO_EDGE);
+	NewTexture->SetWWrapType(FE_TEXTURE_WRAP_TYPE::CLAMP_TO_EDGE);
+
+	return NewTexture;
 }
 
 FETexture* FEResourceManager::CreateTextureWithTransparency(FETexture* OriginalTexture, FETexture* MaskTexture)

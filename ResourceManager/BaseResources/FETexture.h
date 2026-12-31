@@ -80,20 +80,25 @@ namespace FocalEngine
 		int GetWidth();
 		int GetHeight();
 		int GetDepth();
+		size_t GetMemorySize() const;
 
 		glm::vec4 GetMinValue();
 		glm::vec4 GetNormalizedMinValue();
 		glm::vec4 GetMaxValue();
 		glm::vec4 GetNormalizedMaxValue();
 
+		// Sides of a cube texture follow one after another: +X, -X, +Y, -Y, +Z, -Z.
 		unsigned char* GetRawData(size_t* RawDataSize = nullptr);
 		void UpdateRawData(unsigned char* NewRawData, size_t MipmapCount = 1);
 
 		void ForceUpdateMinMaxValues();
 	private:
-		FE_TEXTURE_TYPE Type = FE_TEXTURE_TYPE::FE_TEXTURE_NONE;
 		GLuint TextureID = -1;
 		void GetNewGlTextureID();
+
+		FE_TEXTURE_TYPE Type = FE_TEXTURE_TYPE::FE_TEXTURE_NONE;
+		GLenum GetGLTarget() const;
+
 		std::string FileName;
 		bool bHDR = false;
 

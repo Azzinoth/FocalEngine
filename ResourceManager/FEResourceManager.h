@@ -90,6 +90,7 @@ namespace FocalEngine
 		std::vector<FETexture*> ChannelsToFETextures(FETexture* SourceTexture);
 		FETexture* Convert3DTextureToFlipbook2D(FETexture* Source3DTexture, int& ColumnsOut, int& RowsOut, std::string Name = "");
 		FETexture* ConvertFlipbook2DTo3DTexture(FETexture* Source2DTexture, int Columns, int Rows, std::string Name = "");
+		FETexture* ConvertToCubeTexture(FETexture* SourceTexture);
 		unsigned char* ResizeTextureRawData(FETexture* SourceTexture, size_t TargetWidth, size_t TargetHeight, int FiltrationLevel = 0);
 		unsigned char* ResizeTextureRawData(const unsigned char* TextureData, size_t Width, size_t Height, size_t TargetWidth, size_t TargetHeight, GLint InternalFormat, int FiltrationLevel = 0);
 		void ResizeTexture(FETexture* SourceTexture, int TargetWidth, int TargetHeight, int FiltrationLevel = 0);

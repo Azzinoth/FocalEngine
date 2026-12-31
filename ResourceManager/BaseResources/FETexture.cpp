@@ -50,6 +50,19 @@ FE_TEXTURE_TYPE FETexture::GetType() const
 	return Type;
 }
 
+GLenum FETexture::GetGLTarget() const
+{
+	switch (Type)
+	{
+		case FE_TEXTURE_TYPE::FE_TEXTURE_3D:
+			return GL_TEXTURE_3D;
+		case FE_TEXTURE_TYPE::FE_TEXTURE_CUBE:
+			return GL_TEXTURE_CUBE_MAP;
+		default:
+			return GL_TEXTURE_2D;
+	}
+}
+
 void FETexture::GetNewGlTextureID()
 {
 	FE_GL_ERROR(glGenTextures(1, &TextureID));
@@ -78,11 +91,7 @@ void FETexture::Bind(const unsigned int TextureUnit)
 	DefaultTextureUnit = TextureUnit;
 	FE_GL_ERROR(glActiveTexture(GL_TEXTURE0 + TextureUnit));
 
-	if (Type == FE_TEXTURE_TYPE::FE_TEXTURE_2D)
-		FE_GL_ERROR(glBindTexture(GL_TEXTURE_2D, TextureID));
-
-	if (Type == FE_TEXTURE_TYPE::FE_TEXTURE_3D)
-		FE_GL_ERROR(glBindTexture(GL_TEXTURE_3D, TextureID));
+	FE_GL_ERROR(glBindTexture(GetGLTarget(), TextureID));
 }
 
 void FETexture::UnBind()
@@ -90,7 +99,7 @@ void FETexture::UnBind()
 	if (DefaultTextureUnit != -1)
 	{
 		FE_GL_ERROR(glActiveTexture(GL_TEXTURE0 + DefaultTextureUnit));
-		FE_GL_ERROR(glBindTexture(GL_TEXTURE_2D, 0));
+		FE_GL_ERROR(glBindTexture(GetGLTarget(), 0));
 	}
 }
 
@@ -119,6 +128,52 @@ int FETexture::GetDepth()
 	return Depth;
 }
 
+static size_t EstimateBytesPerPixel(const GLint InternalFormat)
+{
+	switch (InternalFormat)
+	{
+		case GL_RED: return 1;
+		case GL_R16: return 2;
+		case GL_RG16F: return 4;
+		case GL_RGB: return 3;
+		case GL_RGBA: return 4;
+		case GL_RGBA16F: return 8;
+		case GL_DEPTH_COMPONENT32: return 4;
+		case GL_DEPTH24_STENCIL8: return 4;
+		default: return 4;
+	}
+}
+
+size_t FETexture::GetMemorySize() const
+{
+	const bool bCompressed = InternalFormat == GL_COMPRESSED_RGBA_S3TC_DXT1_EXT || InternalFormat == GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
+	const int MaxDimension = std::max({ Width, Height, Depth });
+	size_t SideMemorySize = 0;
+	for (int Level = 0; (MaxDimension >> Level) > 0; Level++)
+	{
+		// OpenGL gives 0 for a mipmap that the texture does not have.
+		GLint LevelWidth = 0;
+		GLint LevelHeight = 0;
+		GLint LevelDepth = 0;
+		FE_GL_ERROR(glGetTextureLevelParameteriv(TextureID, Level, GL_TEXTURE_WIDTH, &LevelWidth));
+		FE_GL_ERROR(glGetTextureLevelParameteriv(TextureID, Level, GL_TEXTURE_HEIGHT, &LevelHeight));
+		FE_GL_ERROR(glGetTextureLevelParameteriv(TextureID, Level, GL_TEXTURE_DEPTH, &LevelDepth));
+
+		if (bCompressed)
+		{
+			// Compressed formats store blocks of 4 x 4 pixels.
+			const size_t BlockCount = static_cast<size_t>((LevelWidth + 3) / 4) * ((LevelHeight + 3) / 4) * LevelDepth;
+			SideMemorySize += BlockCount * (InternalFormat == GL_COMPRESSED_RGBA_S3TC_DXT1_EXT ? 8 : 16);
+		}
+		else
+		{
+			SideMemorySize += static_cast<size_t>(LevelWidth) * LevelHeight * LevelDepth * EstimateBytesPerPixel(InternalFormat);
+		}
+	}
+
+	return Type == FE_TEXTURE_TYPE::FE_TEXTURE_CUBE ? SideMemorySize * 6 : SideMemorySize;
+}
+
 FE_TEXTURE_MINMAG_FILTER_TYPE FETexture::GetFilterType() const
 {
 	return Filter;
@@ -128,7 +183,7 @@ void FETexture::SetFilterType(FE_TEXTURE_MINMAG_FILTER_TYPE NewFilter)
 {
 	Filter = NewFilter;
 
-	int TextureType = GetType() == FE_TEXTURE_TYPE::FE_TEXTURE_2D ? GL_TEXTURE_2D : GL_TEXTURE_3D;
+	const GLenum TextureType = GetGLTarget();
 	switch (Filter)
 	{
 		case FocalEngine::FE_TEXTURE_MINMAG_FILTER_TYPE::NEAREST:
@@ -159,7 +214,7 @@ void FETexture::SetMipmappingEnabled(bool Enabled)
 {
 	bMipmappingEnabled = Enabled;
 
-	int TextureType = GetType() == FE_TEXTURE_TYPE::FE_TEXTURE_2D ? GL_TEXTURE_2D : GL_TEXTURE_3D;
+	const GLenum TextureType = GetGLTarget();
 	FE_GL_ERROR(glBindTexture(TextureType, TextureID));
 
 	if (Enabled)
@@ -185,7 +240,7 @@ void FETexture::SetMipmapFilterType(FE_TEXTURE_MIPMAP_FILTER_TYPE NewFilter)
 {
 	MipmapFilter = NewFilter;
 
-	int TextureType = GetType() == FE_TEXTURE_TYPE::FE_TEXTURE_2D ? GL_TEXTURE_2D : GL_TEXTURE_3D;
+	const GLenum TextureType = GetGLTarget();
 	switch (Filter)
 	{
 		case FocalEngine::FE_TEXTURE_MINMAG_FILTER_TYPE::NEAREST:
@@ -226,7 +281,7 @@ void FETexture::ApplyWrapType(GLenum CoordinateAxis, FE_TEXTURE_WRAP_TYPE Wrap)
 			break;
 	}
 
-	int TextureType = GetType() == FE_TEXTURE_TYPE::FE_TEXTURE_2D ? GL_TEXTURE_2D : GL_TEXTURE_3D;
+	const GLenum TextureType = GetGLTarget();
 	FE_GL_ERROR(glBindTexture(TextureType, TextureID));
 	FE_GL_ERROR(glTexParameteri(TextureType, CoordinateAxis, GLWrap));
 }
@@ -395,12 +450,21 @@ unsigned char* FETexture::GetRawData(size_t* RawDataSize)
 		return Result;
 	}
 
-	bool b3DTexture = Type == FE_TEXTURE_TYPE::FE_TEXTURE_3D;
-
 	Bind();
 
-	const size_t PixelsCount = Width * Height * (b3DTexture ? Depth : 1);
-	GLenum AppropriateTarget = b3DTexture ? GL_TEXTURE_3D : GL_TEXTURE_2D;
+	const size_t SidePixelsCount = Width * Height * (Type == FE_TEXTURE_TYPE::FE_TEXTURE_3D ? Depth : 1);
+	const size_t PixelsCount = Type == FE_TEXTURE_TYPE::FE_TEXTURE_CUBE ? SidePixelsCount * 6 : SidePixelsCount;
+	auto ReadPixels = [&](const GLenum PixelFormat, const GLenum PixelDataType, const size_t PixelSize) {
+		if (Type == FE_TEXTURE_TYPE::FE_TEXTURE_CUBE)
+		{
+			for (int Side = 0; Side < 6; Side++)
+				FE_GL_ERROR(glGetTexImage(GL_TEXTURE_CUBE_MAP_POSITIVE_X + Side, 0, PixelFormat, PixelDataType, Result + SidePixelsCount * Side * PixelSize));
+		}
+		else
+		{
+			FE_GL_ERROR(glGetTexImage(GetGLTarget(), 0, PixelFormat, PixelDataType, Result));
+		}
+	};
 
 	if (InternalFormat == GL_R32F)
 	{
@@ -408,7 +472,7 @@ unsigned char* FETexture::GetRawData(size_t* RawDataSize)
 			*RawDataSize = PixelsCount * sizeof(float);
 		Result = new unsigned char[PixelsCount * sizeof(float)];
 		glPixelStorei(GL_PACK_ALIGNMENT, 4);
-		FE_GL_ERROR(glGetTexImage(AppropriateTarget, 0, GL_RED, GL_FLOAT, Result));
+		ReadPixels(GL_RED, GL_FLOAT, sizeof(float));
 	}
 	else if (InternalFormat == GL_RG16F)
 	{
@@ -416,7 +480,7 @@ unsigned char* FETexture::GetRawData(size_t* RawDataSize)
 			*RawDataSize = PixelsCount * 2 * sizeof(unsigned short);
 		Result = new unsigned char[PixelsCount * 2 * sizeof(unsigned short)];
 		glPixelStorei(GL_PACK_ALIGNMENT, 2);
-		FE_GL_ERROR(glGetTexImage(AppropriateTarget, 0, GL_RG, GL_HALF_FLOAT, Result));
+		ReadPixels(GL_RG, GL_HALF_FLOAT, 2 * sizeof(unsigned short));
 		glPixelStorei(GL_PACK_ALIGNMENT, 4);
 	}
 	else if (InternalFormat == GL_DEPTH_COMPONENT32)
@@ -424,14 +488,14 @@ unsigned char* FETexture::GetRawData(size_t* RawDataSize)
 		if (RawDataSize != nullptr)
 			*RawDataSize = PixelsCount * sizeof(float);
 		Result = new unsigned char[PixelsCount * sizeof(float)];
-		FE_GL_ERROR(glGetTexImage(AppropriateTarget, 0, GL_DEPTH_COMPONENT, GL_FLOAT, Result));
+		ReadPixels(GL_DEPTH_COMPONENT, GL_FLOAT, sizeof(float));
 	}
 	else if (InternalFormat == GL_DEPTH24_STENCIL8)
 	{
 		if (RawDataSize != nullptr)
 			*RawDataSize = PixelsCount * 4;
 		Result = new unsigned char[PixelsCount * 4];
-		FE_GL_ERROR(glGetTexImage(AppropriateTarget, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, Result));
+		ReadPixels(GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, 4);
 	}
 	else if (InternalFormat == GL_RGBA16F)
 	{
@@ -440,7 +504,7 @@ unsigned char* FETexture::GetRawData(size_t* RawDataSize)
 
 		Result = new unsigned char[PixelsCount * 4 * sizeof(unsigned short)];
 		glPixelStorei(GL_PACK_ALIGNMENT, 2);
-		FE_GL_ERROR(glGetTexImage(AppropriateTarget, 0, GL_RGBA, GL_HALF_FLOAT, Result));
+		ReadPixels(GL_RGBA, GL_HALF_FLOAT, 4 * sizeof(unsigned short));
 		glPixelStorei(GL_PACK_ALIGNMENT, 4);
 	}
 	else if (InternalFormat == GL_R16)
@@ -449,7 +513,7 @@ unsigned char* FETexture::GetRawData(size_t* RawDataSize)
 			*RawDataSize = PixelsCount * 2;
 		Result = new unsigned char[PixelsCount * 2];
 		glPixelStorei(GL_PACK_ALIGNMENT, 2);
-		FE_GL_ERROR(glGetTexImage(AppropriateTarget, 0, GL_RED, GL_UNSIGNED_SHORT, Result));
+		ReadPixels(GL_RED, GL_UNSIGNED_SHORT, 2);
 		glPixelStorei(GL_PACK_ALIGNMENT, 4);
 	}
 	else if (InternalFormat == GL_RED)
@@ -458,7 +522,7 @@ unsigned char* FETexture::GetRawData(size_t* RawDataSize)
 			*RawDataSize = PixelsCount;
 		Result = new unsigned char[PixelsCount];
 		glPixelStorei(GL_PACK_ALIGNMENT, 1);
-		FE_GL_ERROR(glGetTexImage(AppropriateTarget, 0, GL_RED, GL_UNSIGNED_BYTE, Result));
+		ReadPixels(GL_RED, GL_UNSIGNED_BYTE, 1);
 		glPixelStorei(GL_PACK_ALIGNMENT, 4);
 	}
 	// Check GL_COMPRESSED_RGBA_S3TC_DXT5_EXT and GL_COMPRESSED_RGBA_S3TC_DXT1_EXT
@@ -467,14 +531,14 @@ unsigned char* FETexture::GetRawData(size_t* RawDataSize)
 		if (RawDataSize != nullptr)
 			*RawDataSize = PixelsCount * 4;
 		Result = new unsigned char[PixelsCount * 4];
-		FE_GL_ERROR(glGetTexImage(AppropriateTarget, 0, GL_RGBA, GL_UNSIGNED_BYTE, Result));
+		ReadPixels(GL_RGBA, GL_UNSIGNED_BYTE, 4);
 	}
 	else if (InternalFormat == GL_RGB)
 	{
 		if (RawDataSize != nullptr)
 			*RawDataSize = PixelsCount * 3;
 		Result = new unsigned char[PixelsCount * 3];
-		FE_GL_ERROR(glGetTexImage(AppropriateTarget, 0, GL_RGB, GL_UNSIGNED_BYTE, Result));
+		ReadPixels(GL_RGB, GL_UNSIGNED_BYTE, 3);
 	}
 
 	return Result;
@@ -482,6 +546,12 @@ unsigned char* FETexture::GetRawData(size_t* RawDataSize)
 
 void FETexture::UpdateRawData(unsigned char* NewRawData, const size_t MipmapCount)
 {
+	if (Type == FE_TEXTURE_TYPE::FE_TEXTURE_CUBE)
+	{
+		LOG.Add("FETexture::UpdateRawData cube textures are not supported", "FE_LOG_SAVING", FE_LOG_ERROR);
+		return;
+	}
+
 	if (InternalFormat != GL_RGBA &&
 		InternalFormat != GL_RED &&
 		InternalFormat != GL_R16 &&
@@ -591,7 +661,10 @@ void FETexture::UpdateMinMaxValues(const unsigned char* RawData)
 	if (RawData == nullptr)
 		return;
 
-	const size_t PixelCount = static_cast<size_t>(Width) * static_cast<size_t>(Height) * (Type == FE_TEXTURE_TYPE::FE_TEXTURE_3D ? static_cast<size_t>(Depth) : 1);
+	size_t PixelCount = static_cast<size_t>(Width) * static_cast<size_t>(Height) * (Type == FE_TEXTURE_TYPE::FE_TEXTURE_3D ? static_cast<size_t>(Depth) : 1);
+	if (Type == FE_TEXTURE_TYPE::FE_TEXTURE_CUBE)
+		PixelCount *= 6;
+
 	if (PixelCount == 0)
 		return;
 
