@@ -355,14 +355,19 @@ vec3 pointLightColor(FELight light, vec3 normal, vec3 fragPosition, vec3 viewDir
 
 vec3 spotLightColor(FELight light, vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 baseColor)
 {
+	float range = light.position.w;
+	float distance = length(light.position.xyz - fragPosition);
+	if (distance >= range)
+		return vec3(0.0);
+
 	vec3 lightDirection = normalize(light.position.xyz - fragPosition);
 	float theta = dot(lightDirection, normalize(-light.direction.xyz));
 	if(theta > light.typeAndAngles.z)
 	{
 		float epsilon = light.typeAndAngles.y - light.typeAndAngles.z;
 		float intensity = clamp((theta - light.typeAndAngles.z) / epsilon, 0.0, 1.0);
-		float distance = length(light.position.xyz - fragPosition);
-		float attenuation = 1.0 / (1.0 + 0.09 * distance + 0.032 * (distance * distance));
+		float rangeFade = 1.0 - pow(distance / range, 4.0);
+		float attenuation = rangeFade * rangeFade / (1.0 + 0.09 * distance + 0.032 * (distance * distance));
 
 		// diffuse part
 		float diffuseFactor = max(dot(normal, lightDirection), 0.0);

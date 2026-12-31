@@ -47,6 +47,8 @@ struct FELight
 @RECEVESHADOWS@
 // adds cascade shadow maps, 4 cascades.
 @CSM@
+// shadows of point and spot lights, one cube map for each light.
+layout (binding = 27) uniform samplerCubeArrayShadow LocalLightShadowMaps;
 
 // terrain part
 @Texture@ heightMap;
@@ -627,6 +629,48 @@ vec3 directionalLightColor(vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 ba
 	return (Lo * (1.0 - shadow));
 }
 
+// Depth that the projection matrix of the shadow map writes for this point.
+float GetDepthInLocalLightShadowMap(vec3 LightToPoint, float FarPlane)
+{
+	// Same value as in FERenderer::RenderLocalLightShadowMaps.
+	const float NearPlane = 0.05;
+	vec3 AbsoluteOffset = abs(LightToPoint);
+	float Distance = max(AbsoluteOffset.x, max(AbsoluteOffset.y, AbsoluteOffset.z));
+
+	return (FarPlane + NearPlane - 2.0 * FarPlane * NearPlane / Distance) / (FarPlane - NearPlane) * 0.5 + 0.5;
+}
+
+// 1.0 for a point in the light, 0.0 for a point in the shadow.
+float GetLocalLightVisibility(FELight light, vec3 normal, vec3 fragPosition)
+{
+	float ShadowMapIndex = light.typeAndAngles.w;
+	if (ShadowMapIndex < 0.0)
+		return 1.0;
+
+	vec3 LightToPoint = fragPosition - light.position.xyz;
+	float TexelSize = 2.0 * length(LightToPoint) / textureSize(LocalLightShadowMaps, 0).x;
+	float BlurRadius = light.color.w * TexelSize;
+
+	// Point is moved away from the surface, otherwise the surface puts shadow on itself.
+	LightToPoint += normal * (TexelSize * 2.0 + BlurRadius * 0.5);
+
+	// Samples are in a circle that lies on the surface.
+	vec3 Tangent = normalize(cross(normal, abs(normal.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+	vec3 Bitangent = cross(normal, Tangent);
+	float Angle = quick_hash(gl_FragCoord.xy) * 2.0 * PI;
+	mat2 DiskRotation = mat2(cos(Angle), sin(Angle), -sin(Angle), cos(Angle));
+
+	float Visibility = 0.0;
+	for (int i = 0; i < NUM_BLUR_TAPS; i++)
+	{
+		vec2 Offset = DiskRotation * filterTaps[i] * BlurRadius;
+		vec3 LightToSample = LightToPoint + Tangent * Offset.x + Bitangent * Offset.y;
+		Visibility += texture(LocalLightShadowMaps, vec4(LightToSample, ShadowMapIndex), GetDepthInLocalLightShadowMap(LightToSample, light.position.w));
+	}
+
+	return Visibility / NUM_BLUR_TAPS;
+}
+
 vec3 pointLightColor(FELight light, vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 baseColor)
 {
 	float range = light.position.w;
@@ -649,19 +693,24 @@ vec3 pointLightColor(FELight light, vec3 normal, vec3 fragPosition, vec3 viewDir
 
 	vec3 specular = specularStrength * specularFactor * light.color.xyz;
 
-	return (baseColor * (diffuseColor * attenuation + specular * attenuation));
+	return (baseColor * (diffuseColor * attenuation + specular * attenuation)) * GetLocalLightVisibility(light, normal, fragPosition);
 }
 
 vec3 spotLightColor(FELight light, vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 baseColor)
 {
+	float range = light.position.w;
+	float distance = length(light.position.xyz - fragPosition);
+	if (distance >= range)
+		return vec3(0.0);
+
 	vec3 lightDirection = normalize(light.position.xyz - fragPosition);
 	float theta = dot(lightDirection, normalize(-light.direction.xyz));
 	if(theta > light.typeAndAngles.z)
 	{
 		float epsilon = light.typeAndAngles.y - light.typeAndAngles.z;
 		float intensity = clamp((theta - light.typeAndAngles.z) / epsilon, 0.0, 1.0);
-		float distance = length(light.position.xyz - fragPosition);
-		float attenuation = 1.0 / (1.0 + 0.09 * distance + 0.032 * (distance * distance));
+		float rangeFade = 1.0 - pow(distance / range, 4.0);
+		float attenuation = rangeFade * rangeFade / (1.0 + 0.09 * distance + 0.032 * (distance * distance));
 
 		// diffuse part
 		float diffuseFactor = max(dot(normal, lightDirection), 0.0);
@@ -674,7 +723,7 @@ vec3 spotLightColor(FELight light, vec3 normal, vec3 fragPosition, vec3 viewDir,
 
 		vec3 specular = specularStrength * specularFactor * light.color.xyz;
 
-		return (baseColor * (diffuseColor * attenuation * intensity + specular * attenuation * intensity));
+		return (baseColor * (diffuseColor * attenuation * intensity + specular * attenuation * intensity)) * GetLocalLightVisibility(light, normal, fragPosition);
 	}
 
 	return vec3(0.0, 0.0, 0.0);

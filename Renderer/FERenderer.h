@@ -242,6 +242,17 @@ namespace FocalEngine
 		FETexture* CSM2 = nullptr;
 		FETexture* CSM3 = nullptr;
 
+		void RenderShadowCasters(FEScene* CurrentScene, FEEntity* MainCameraEntity);
+
+		// Point and spot lights that cast shadows, each one has its own shadow cube map in the array of cube maps.
+		std::vector<FELightShaderInfo> LocalLightsWithShadows;
+		GLuint LocalLightShadowMaps = 0;
+		GLuint LocalLightShadowFramebuffer = 0;
+		size_t LocalLightShadowMapCount = 0;
+		void CreateLocalLightShadowMapsIfNeeded(size_t Count);
+		bool ShouldRenderShadowCubeSide(const FELightShaderInfo& Light, const glm::vec3& SideDirection);
+		void RenderLocalLightShadowMaps(FEScene* CurrentScene, FEEntity* MainCameraEntity);
+
 		// Debug lines
 		std::vector<FELine> DebugLines;
 		std::vector<FEDebugLineDirtyFlag> DebugLinesDirtyFlags;

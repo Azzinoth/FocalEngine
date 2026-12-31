@@ -370,6 +370,7 @@ void FERenderer::LoadUniformBlocks(FEScene* CurrentScene)
 	// direction light information for shaders
 	FEDirectionalLightShaderInfo DirectionalLightInfo;
 
+	LocalLightsWithShadows.clear();
 	int Index = 0;
 	std::vector<FEUUID> LightsIDList = CurrentScene->GetEntityIDListWithComponent<FELightComponent>();
 	for (size_t i = 0; i < LightsIDList.size(); i++)
@@ -419,7 +420,15 @@ void FERenderer::LoadUniformBlocks(FEScene* CurrentScene)
 		}
 
 		Info[Index].Position = glm::vec4(WorldPosition, LightComponent.GetRange());
-		Info[Index].Color = glm::vec4(LightComponent.GetColor() * LightComponent.GetIntensity(), 0.0f);
+		Info[Index].Color = glm::vec4(LightComponent.GetColor() * LightComponent.GetIntensity(), LightComponent.GetShadowBlurFactor());
+
+		// Number of the shadow map of this light, -1 if it does not cast shadows.
+		Info[Index].TypeAndAngles.w = -1.0f;
+		if (LightComponent.IsCastShadows())
+		{
+			Info[Index].TypeAndAngles.w = static_cast<float>(LocalLightsWithShadows.size());
+			LocalLightsWithShadows.push_back(Info[Index]);
+		}
 
 		Index++;
 	}
@@ -895,6 +904,224 @@ FETexture* FERenderer::GetCameraResult(FEEntity* CameraEntity)
 	return Result;
 }
 
+void FERenderer::RenderShadowCasters(FEScene* CurrentScene, FEEntity* MainCameraEntity)
+{
+	// group<Component_TYPE> group takes ownership of the Component_TYPE.
+	entt::basic_group GameModelGroup = CurrentScene->Registry.group<FEGameModelComponent>(entt::get<FETransformComponent>);
+	entt::basic_view PrefabInstancedView = CurrentScene->Registry.view<FEInstancedComponent, FEPrefabInstanceComponent>();
+	entt::basic_view TerrainView = CurrentScene->Registry.view<FETerrainComponent, FETransformComponent>();
+
+	for (auto [EnTTEntity, TerrainComponent, TransformComponent] : TerrainView.each())
+	{
+		FEEntity* Entity = CurrentScene->GetEntityByEnTT(EnTTEntity);
+		if (Entity == nullptr)
+			continue;
+
+		if (!Entity->IsVisible())
+			continue;
+
+		if (!TerrainComponent.IsCastingShadows() || !Entity->IsComponentVisible(ComponentVisibilityType::TERRAIN))
+			continue;
+
+		TerrainComponent.Shader = RESOURCE_MANAGER.GetShader(FEEngineResourceIDs::SMTerrainShader);
+		SetEntityForRendering(Entity);
+		RenderTerrainComponent(Entity, MainCameraEntity);
+		TerrainComponent.Shader = RESOURCE_MANAGER.GetShader(FEEngineResourceIDs::TerrainShader);
+	}
+
+	for (entt::entity EnTTEntity : GameModelGroup)
+	{
+		auto [GameModelComponent, TransformComponent] = GameModelGroup.get<FEGameModelComponent, FETransformComponent>(EnTTEntity);
+
+		FEEntity* Entity = CurrentScene->GetEntityByEnTT(EnTTEntity);
+		if (Entity == nullptr)
+			continue;
+
+		if (!GameModelComponent.IsCastShadows() || !Entity->IsComponentVisible(ComponentVisibilityType::GAME_MODEL))
+			continue;
+
+		if (GameModelComponent.GetGameModel() == nullptr)
+			continue;
+		FEMaterial* OriginalMaterial = GameModelComponent.GetGameModel()->Material;
+		if (OriginalMaterial == nullptr)
+			continue;
+
+		FEMaterial* ShadowMapMaterialToUse = !Entity->HasComponent<FEInstancedComponent>() ? ShadowMapMaterial : ShadowMapMaterialInstanced;
+		GameModelComponent.GetGameModel()->Material = ShadowMapMaterialToUse;
+		ShadowMapMaterialToUse->SetAlbedoMap(OriginalMaterial->GetAlbedoMap());
+
+		if (OriginalMaterial->GetAlbedoMap(1) != nullptr)
+		{
+			ShadowMapMaterialToUse->SetAlbedoMap(OriginalMaterial->GetAlbedoMap(1), 1);
+			ShadowMapMaterialToUse->GetAlbedoMap(1)->Bind(1);
+		}
+
+		SetEntityForRendering(Entity);
+		if (!Entity->HasComponent<FEInstancedComponent>())
+		{
+			RenderGameModelComponent(Entity, MainCameraEntity, false);
+		}
+		else if (Entity->HasComponent<FEInstancedComponent>())
+		{
+			RenderGameModelComponentWithInstanced(Entity, MainCameraEntity, true, false);
+		}
+
+		GameModelComponent.GetGameModel()->Material = OriginalMaterial;
+		for (size_t k = 0; k < ShadowMapMaterial->Textures.size(); k++)
+		{
+			ShadowMapMaterialToUse->Textures[k] = nullptr;
+			ShadowMapMaterialToUse->TextureBindings[k] = -1;
+		}
+	}
+
+	for (auto [EnTTEntity, InstancedComponent, PrefabInstanceComponent] : PrefabInstancedView.each())
+	{
+		FEEntity* Entity = CurrentScene->GetEntityByEnTT(EnTTEntity);
+		FEMaterial* OriginalMaterial;
+
+		for (size_t i = 0; i < InstancedComponent.InstancedElementsData.size(); i++)
+		{
+			FEEntity* EntityWithGameModel = INSTANCED_RENDERING_SYSTEM.GetEntityWithGameModelComponent(InstancedComponent.InstancedElementsData[i]->EntityIDWithGameModelComponent);
+			if (EntityWithGameModel == nullptr)
+				continue;
+
+			FEGameModelComponent& GameModelComponent = EntityWithGameModel->GetComponent<FEGameModelComponent>();
+
+			OriginalMaterial = GameModelComponent.GetGameModel()->Material;
+			FEMaterial* ShadowMapMaterialToUse = ShadowMapMaterialInstanced;
+			GameModelComponent.GetGameModel()->Material = ShadowMapMaterialToUse;
+			ShadowMapMaterialToUse->SetAlbedoMap(OriginalMaterial->GetAlbedoMap());
+
+			if (OriginalMaterial->GetAlbedoMap(1) != nullptr)
+			{
+				ShadowMapMaterialToUse->SetAlbedoMap(OriginalMaterial->GetAlbedoMap(1), 1);
+				ShadowMapMaterialToUse->GetAlbedoMap(1)->Bind(1);
+			}
+
+			SetEntityForRendering(Entity);
+			RenderGameModelComponentWithInstanced(Entity, MainCameraEntity, true, false, i);
+
+			GameModelComponent.GetGameModel()->Material = OriginalMaterial;
+			for (size_t k = 0; k < ShadowMapMaterial->Textures.size(); k++)
+			{
+				ShadowMapMaterialToUse->Textures[k] = nullptr;
+				ShadowMapMaterialToUse->TextureBindings[k] = -1;
+			}
+		}
+	}
+}
+
+void FERenderer::CreateLocalLightShadowMapsIfNeeded(const size_t Count)
+{
+	if (Count <= LocalLightShadowMapCount)
+		return;
+
+	if (LocalLightShadowFramebuffer == 0)
+		FE_GL_ERROR(glGenFramebuffers(1, &LocalLightShadowFramebuffer));
+
+	if (LocalLightShadowMaps != 0)
+		FE_GL_ERROR(glDeleteTextures(1, &LocalLightShadowMaps));
+
+	FE_GL_ERROR(glGenTextures(1, &LocalLightShadowMaps));
+	FE_GL_ERROR(glActiveTexture(GL_TEXTURE0 + FE_LOCAL_LIGHT_SHADOW_UNIT));
+	FE_GL_ERROR(glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, LocalLightShadowMaps));
+	FE_GL_ERROR(glTexStorage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 1, GL_DEPTH_COMPONENT24, FE_LOCAL_LIGHT_SHADOW_MAP_SIZE, FE_LOCAL_LIGHT_SHADOW_MAP_SIZE, static_cast<GLsizei>(Count * 6)));
+	FE_GL_ERROR(glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR));
+	FE_GL_ERROR(glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR));
+	// Without it, the opposite side of the shadow map would be visible at the edges of the cube.
+	FE_GL_ERROR(glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE));
+	FE_GL_ERROR(glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE));
+	FE_GL_ERROR(glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE));
+	FE_GL_ERROR(glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL));
+
+	LocalLightShadowMapCount = Count;
+}
+
+bool FERenderer::ShouldRenderShadowCubeSide(const FELightShaderInfo& Light, const glm::vec3& SideDirection)
+{
+	// Point light needs all sides, spot light only the sides that its cone reaches.
+	if (Light.TypeAndAngles.x != FE_SPOT_LIGHT)
+		return true;
+
+	const glm::vec3 ConeDirection = glm::vec3(Light.Direction);
+	const float ConeAngleCos = Light.TypeAndAngles.z;
+	if (ConeAngleCos <= 0.0f)
+		return true;
+
+	const float ConeAngleSin = std::sqrt(1.0f - ConeAngleCos * ConeAngleCos);
+	// Side covers a pyramid between four planes, the cone is outside if it is completely behind one of them.
+	for (int Axis = 0; Axis < 3; Axis++)
+	{
+		if (SideDirection[Axis] != 0.0f)
+			continue;
+
+		for (const float Sign : { -1.0f, 1.0f })
+		{
+			glm::vec3 PlaneNormal = SideDirection;
+			PlaneNormal[Axis] = Sign;
+			// Small margin is for the default cone, it only touches the planes.
+			if (glm::dot(glm::normalize(PlaneNormal), ConeDirection) < 0.001f - ConeAngleSin)
+				return false;
+		}
+	}
+
+	return true;
+}
+
+void FERenderer::RenderLocalLightShadowMaps(FEScene* CurrentScene, FEEntity* MainCameraEntity)
+{
+	if (LocalLightsWithShadows.empty())
+		return;
+
+	CreateLocalLightShadowMapsIfNeeded(LocalLightsWithShadows.size());
+
+	// Order of sides and their up directions are set by OpenGL: +X, -X, +Y, -Y, +Z, -Z.
+	const glm::vec3 SideDirections[6] = { { 1.0f, 0.0f, 0.0f }, { -1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, -1.0f } };
+	const glm::vec3 SideUpDirections[6] = { { 0.0f, -1.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, -1.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, -1.0f, 0.0f } };
+	// Same value as in the shader of the light pass.
+	const float NearPlane = 0.05f;
+
+	FECameraComponent& CameraComponent = MainCameraEntity->GetComponent<FECameraComponent>();
+	const glm::mat4 OldViewMatrix = CameraComponent.ViewMatrix;
+	const glm::mat4 OldProjectionMatrix = CameraComponent.ProjectionMatrix;
+	const FEFrustum CameraFrustum = CameraComponent.GetFrustum();
+
+	SetGLViewport(0, 0, FE_LOCAL_LIGHT_SHADOW_MAP_SIZE, FE_LOCAL_LIGHT_SHADOW_MAP_SIZE);
+	FE_GL_ERROR(glBindFramebuffer(GL_FRAMEBUFFER, LocalLightShadowFramebuffer));
+
+	for (size_t i = 0; i < LocalLightsWithShadows.size(); i++)
+	{
+		const FELightShaderInfo& Light = LocalLightsWithShadows[i];
+		const glm::vec3 LightPosition = glm::vec3(Light.Position);
+		const float FarPlane = std::max(Light.Position.w, NearPlane * 2.0f);
+
+		// Light does not reach anything that is visible.
+		if (!CameraFrustum.IntersectsAABB(FEAABB(LightPosition - FarPlane, LightPosition + FarPlane)))
+			continue;
+
+		CameraComponent.ProjectionMatrix = glm::perspective(glm::radians(90.0f), 1.0f, NearPlane, FarPlane);
+		for (int Side = 0; Side < 6; Side++)
+		{
+			FE_GL_ERROR(glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, LocalLightShadowMaps, 0, static_cast<GLint>(i) * 6 + Side));
+			FE_GL_ERROR(glClear(GL_DEPTH_BUFFER_BIT));
+			if (!ShouldRenderShadowCubeSide(Light, SideDirections[Side]))
+				continue;
+
+			CameraComponent.ViewMatrix = glm::lookAt(LightPosition, LightPosition + SideDirections[Side], SideUpDirections[Side]);
+			UpdateGPUCullingFrustum(MainCameraEntity, true);
+			RenderShadowCasters(CurrentScene, MainCameraEntity);
+		}
+	}
+
+	FE_GL_ERROR(glBindFramebuffer(GL_FRAMEBUFFER, 0));
+
+	CameraComponent.ViewMatrix = OldViewMatrix;
+	CameraComponent.ProjectionMatrix = OldProjectionMatrix;
+
+	FE_GL_ERROR(glActiveTexture(GL_TEXTURE0 + FE_LOCAL_LIGHT_SHADOW_UNIT));
+	FE_GL_ERROR(glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, LocalLightShadowMaps));
+}
+
 void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntity, FECameraRenderingData* CurrentCameraRenderingData)
 {
 	this->CurrentCameraRenderingData = CurrentCameraRenderingData;
@@ -997,104 +1224,7 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 				LightComponent.CascadeData[i].FrameBuffer->Bind();
 				FE_GL_ERROR(glClear(GL_DEPTH_BUFFER_BIT));
 
-				for (auto [EnTTEntity, TerrainComponent, TransformComponent] : TerrainView.each())
-				{
-					FEEntity* Entity = CurrentScene->GetEntityByEnTT(EnTTEntity);
-					if (Entity == nullptr)
-						continue;
-
-					if (!Entity->IsVisible())
-						continue;
-
-					if (!TerrainComponent.IsCastingShadows() || !Entity->IsComponentVisible(ComponentVisibilityType::TERRAIN))
-						continue;
-
-					TerrainComponent.Shader = RESOURCE_MANAGER.GetShader(FEEngineResourceIDs::SMTerrainShader);
-					SetEntityForRendering(Entity);
-					RenderTerrainComponent(Entity, MainCameraEntity);
-					TerrainComponent.Shader = RESOURCE_MANAGER.GetShader(FEEngineResourceIDs::TerrainShader);
-				}
-
-				for (entt::entity EnTTEntity : GameModelGroup)
-				{
-					auto [GameModelComponent, TransformComponent] = GameModelGroup.get<FEGameModelComponent, FETransformComponent>(EnTTEntity);
-
-					FEEntity* Entity = CurrentScene->GetEntityByEnTT(EnTTEntity);
-					if (Entity == nullptr)
-						continue;
-
-					if (!GameModelComponent.IsCastShadows() || !Entity->IsComponentVisible(ComponentVisibilityType::GAME_MODEL))
-						continue;
-
-					if (GameModelComponent.GetGameModel() == nullptr)
-						continue;
-					FEMaterial* OriginalMaterial = GameModelComponent.GetGameModel()->Material;
-					if (OriginalMaterial == nullptr)
-						continue;
-
-					FEMaterial* ShadowMapMaterialToUse = !Entity->HasComponent<FEInstancedComponent>() ? ShadowMapMaterial : ShadowMapMaterialInstanced;
-					GameModelComponent.GetGameModel()->Material = ShadowMapMaterialToUse;
-					ShadowMapMaterialToUse->SetAlbedoMap(OriginalMaterial->GetAlbedoMap());
-
-					if (OriginalMaterial->GetAlbedoMap(1) != nullptr)
-					{
-						ShadowMapMaterialToUse->SetAlbedoMap(OriginalMaterial->GetAlbedoMap(1), 1);
-						ShadowMapMaterialToUse->GetAlbedoMap(1)->Bind(1);
-					}
-
-					SetEntityForRendering(Entity);
-					if (!Entity->HasComponent<FEInstancedComponent>())
-					{
-						RenderGameModelComponent(Entity, MainCameraEntity, false);
-					}
-					else if (Entity->HasComponent<FEInstancedComponent>())
-					{
-						RenderGameModelComponentWithInstanced(Entity, MainCameraEntity, true, false);
-					}
-
-					GameModelComponent.GetGameModel()->Material = OriginalMaterial;
-					for (size_t k = 0; k < ShadowMapMaterial->Textures.size(); k++)
-					{
-						ShadowMapMaterialToUse->Textures[k] = nullptr;
-						ShadowMapMaterialToUse->TextureBindings[k] = -1;
-					}
-				}
-
-				for (auto [EnTTEntity, InstancedComponent, PrefabInstanceComponent] : PrefabInstancedView.each())
-				{
-					FEEntity* Entity = CurrentScene->GetEntityByEnTT(EnTTEntity);
-					FEMaterial* OriginalMaterial;
-
-					for (size_t i = 0; i < InstancedComponent.InstancedElementsData.size(); i++)
-					{
-						FEEntity* EntityWithGameModel = INSTANCED_RENDERING_SYSTEM.GetEntityWithGameModelComponent(InstancedComponent.InstancedElementsData[i]->EntityIDWithGameModelComponent);
-						if (EntityWithGameModel == nullptr)
-							continue;
-
-						FEGameModelComponent& GameModelComponent = EntityWithGameModel->GetComponent<FEGameModelComponent>();
-
-						OriginalMaterial = GameModelComponent.GetGameModel()->Material;
-						FEMaterial* ShadowMapMaterialToUse = ShadowMapMaterialInstanced;
-						GameModelComponent.GetGameModel()->Material = ShadowMapMaterialToUse;
-						ShadowMapMaterialToUse->SetAlbedoMap(OriginalMaterial->GetAlbedoMap());
-
-						if (OriginalMaterial->GetAlbedoMap(1) != nullptr)
-						{
-							ShadowMapMaterialToUse->SetAlbedoMap(OriginalMaterial->GetAlbedoMap(1), 1);
-							ShadowMapMaterialToUse->GetAlbedoMap(1)->Bind(1);
-						}
-
-						SetEntityForRendering(Entity);
-						RenderGameModelComponentWithInstanced(Entity, MainCameraEntity, true, false, i);
-
-						GameModelComponent.GetGameModel()->Material = OriginalMaterial;
-						for (size_t k = 0; k < ShadowMapMaterial->Textures.size(); k++)
-						{
-							ShadowMapMaterialToUse->Textures[k] = nullptr;
-							ShadowMapMaterialToUse->TextureBindings[k] = -1;
-						}
-					}
-				}
+				RenderShadowCasters(CurrentScene, MainCameraEntity);
 
 				LightComponent.CascadeData[i].FrameBuffer->UnBind();
 				switch (i)
@@ -1123,10 +1253,12 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 		}
 	}
 
+	RenderLocalLightShadowMaps(CurrentScene, MainCameraEntity);
+
 	bUseOcclusionCulling = bPreviousState;
 	// ********* GENERATE SHADOW MAPS END *********
 
-	// in current version only shadows from one directional light is supported.
+	// Only one directional light is supported.
 	if (DirectionalLightEntity != nullptr)
 	{
 		if (CSM0) CSM0->Bind(FE_CSM_UNIT);

@@ -570,7 +570,7 @@ void FELightSystem::LightComponentFromJson(FEEntity* Entity, const Json::Value& 
 
 	LightComponent.SetIsStaticShadowBias(Root["Static ShadowBias"].asBool());
 	LightComponent.SetShadowBias(Root["ShadowBias"].asFloat());
-	LightComponent.SetShadowBiasVariableIntensity(Root["ShadowBias VariableIntensity"].asBool());
+	LightComponent.SetShadowBiasVariableIntensity(Root["ShadowBias VariableIntensity"].asFloat());
 	LightComponent.SetShadowBlurFactor(Root["Shadow BlurFactor"].asFloat());
 
 	LightComponent.SetSpotAngle(Root["SpotAngle"].asFloat());
