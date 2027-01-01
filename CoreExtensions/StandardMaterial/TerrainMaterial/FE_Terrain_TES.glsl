@@ -30,9 +30,10 @@ void main(void)
 	position.y += height(TES_UV.x, TES_UV.y);
 
 	// calculate normal
-	float gridSpacing = 1.0;
 	vec2 tiledUV = vec2(TES_UV.x * tileMult[0], TES_UV.y * tileMult[1]);
 	float delta =  1.0 / (textureSize(heightMap,0).x);// / tileMult[0]
+	// Size of one pixel of the height map in meters.
+	float gridSpacing = delta * distance(gl_in[0].gl_Position.xz, gl_in[3].gl_Position.xz) / distance(TC_UV[0], TC_UV[3]);
 
 	vec3 deltaX = vec3( 2.0 * gridSpacing,
 						height(TES_UV.x + delta, TES_UV.y) - height(TES_UV.x - delta, TES_UV.y) , 

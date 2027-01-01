@@ -98,6 +98,23 @@ namespace FocalEngine
 		}
 	};
 
+	struct FEShadowMapDebugData
+	{
+		FEUUID LightID;
+		unsigned long long LastUpdateFrameIndex = 0;
+
+		// Point and spot lights of all scenes share one texture unit, so here is a copy of the part that belongs to this light.
+		FETexture* CubeShadowMapCopy = nullptr;
+		glm::vec3 LightPosition = glm::vec3(0.0f);
+		float NearPlane = 0.0f;
+		float FarPlane = 0.0f;
+		// In order of OpenGL: +X, -X, +Y, -Y, +Z, -Z.
+		bool bRenderedSides[6] = {};
+
+		bool bFreezeCascades = false;
+		glm::vec4 FrozenCascadesCameraPosition = glm::vec4(0.0f);
+	};
+
 	struct FEDebugLineDirtyFlag
 	{
 		bool bCurrentlyInUse = false;
@@ -209,6 +226,10 @@ namespace FocalEngine
 		// FIX ME: Is this system good solution?
 		void AddBeforeRenderCallback(FEEntity* Entity, std::function<void(FEEntity*)> Callback);
 		void RemoveBeforeRenderCallback(FEEntity* Entity, std::function<void(FEEntity*)> Callback);
+
+		void SetShadowMapDebugLight(FEEntity* LightEntity);
+		void SetShadowCascadesFrozen(bool NewValue);
+		const FEShadowMapDebugData& GetShadowMapDebugData() const;
 	private:
 		SINGLETON_PRIVATE_PART(FERenderer)
 
@@ -252,6 +273,11 @@ namespace FocalEngine
 		void CreateLocalLightShadowMapsIfNeeded(size_t Count);
 		bool ShouldRenderShadowCubeSide(const FELightShaderInfo& Light, const glm::vec3& SideDirection);
 		void RenderLocalLightShadowMaps(FEScene* CurrentScene, FEEntity* MainCameraEntity);
+
+		FEShadowMapDebugData ShadowMapDebugData;
+		// Index in LocalLightsWithShadows.
+		int ShadowMapDebugLightIndex = -1;
+		void UpdateCubeShadowMapCopy(float NearPlane, float FarPlane);
 
 		// Debug lines
 		std::vector<FELine> DebugLines;

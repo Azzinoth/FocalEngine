@@ -198,6 +198,11 @@ void FELightComponent::SetCSMXYDepth(float NewValue)
 	CSMXYDepth = NewValue;
 }
 
+const FECascadeData& FELightComponent::GetCascadeData(const int CascadeIndex) const
+{
+	return CascadeData[CascadeIndex];
+}
+
 FECascadeData::FECascadeData()
 {
 	Frustum = new float* [6];

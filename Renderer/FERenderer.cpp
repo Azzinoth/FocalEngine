@@ -371,6 +371,7 @@ void FERenderer::LoadUniformBlocks(FEScene* CurrentScene)
 	FEDirectionalLightShaderInfo DirectionalLightInfo;
 
 	LocalLightsWithShadows.clear();
+	ShadowMapDebugLightIndex = -1;
 	int Index = 0;
 	std::vector<FEUUID> LightsIDList = CurrentScene->GetEntityIDListWithComponent<FELightComponent>();
 	for (size_t i = 0; i < LightsIDList.size(); i++)
@@ -399,6 +400,8 @@ void FERenderer::LoadUniformBlocks(FEScene* CurrentScene)
 				DirectionalLightInfo.BiasFixed = -1.0f;
 			DirectionalLightInfo.BiasVariableIntensity = LightComponent.ShadowBiasVariableIntensity;
 			DirectionalLightInfo.Intensity = LightComponent.GetIntensity();
+			if (LightEntity->GetID() == ShadowMapDebugData.LightID)
+				DirectionalLightInfo.FrozenCascadesCameraPosition = ShadowMapDebugData.FrozenCascadesCameraPosition;
 			continue;
 		}
 
@@ -426,6 +429,9 @@ void FERenderer::LoadUniformBlocks(FEScene* CurrentScene)
 		Info[Index].TypeAndAngles.w = -1.0f;
 		if (LightComponent.IsCastShadows())
 		{
+			if (LightEntity->GetID() == ShadowMapDebugData.LightID)
+				ShadowMapDebugLightIndex = static_cast<int>(LocalLightsWithShadows.size());
+
 			Info[Index].TypeAndAngles.w = static_cast<float>(LocalLightsWithShadows.size());
 			LocalLightsWithShadows.push_back(Info[Index]);
 		}
@@ -1104,13 +1110,20 @@ void FERenderer::RenderLocalLightShadowMaps(FEScene* CurrentScene, FEEntity* Mai
 		{
 			FE_GL_ERROR(glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, LocalLightShadowMaps, 0, static_cast<GLint>(i) * 6 + Side));
 			FE_GL_ERROR(glClear(GL_DEPTH_BUFFER_BIT));
-			if (!ShouldRenderShadowCubeSide(Light, SideDirections[Side]))
+			const bool bShouldRenderSide = ShouldRenderShadowCubeSide(Light, SideDirections[Side]);
+			if (static_cast<int>(i) == ShadowMapDebugLightIndex)
+				ShadowMapDebugData.bRenderedSides[Side] = bShouldRenderSide;
+
+			if (!bShouldRenderSide)
 				continue;
 
 			CameraComponent.ViewMatrix = glm::lookAt(LightPosition, LightPosition + SideDirections[Side], SideUpDirections[Side]);
 			UpdateGPUCullingFrustum(MainCameraEntity, true);
 			RenderShadowCasters(CurrentScene, MainCameraEntity);
 		}
+
+		if (static_cast<int>(i) == ShadowMapDebugLightIndex)
+			UpdateCubeShadowMapCopy(NearPlane, FarPlane);
 	}
 
 	FE_GL_ERROR(glBindFramebuffer(GL_FRAMEBUFFER, 0));
@@ -1120,6 +1133,55 @@ void FERenderer::RenderLocalLightShadowMaps(FEScene* CurrentScene, FEEntity* Mai
 
 	FE_GL_ERROR(glActiveTexture(GL_TEXTURE0 + FE_LOCAL_LIGHT_SHADOW_UNIT));
 	FE_GL_ERROR(glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, LocalLightShadowMaps));
+}
+
+void FERenderer::UpdateCubeShadowMapCopy(const float NearPlane, const float FarPlane)
+{
+	const int Size = FE_LOCAL_LIGHT_SHADOW_MAP_SIZE;
+	FETexture* Copy = ShadowMapDebugData.CubeShadowMapCopy;
+	if (Copy == nullptr)
+	{
+		Copy = new FETexture("Copy of a shadow map", FE_TEXTURE_TYPE::FE_TEXTURE_CUBE);
+		Copy->Width = Size;
+		Copy->Height = Size;
+		Copy->InternalFormat = GL_DEPTH_COMPONENT24;
+		Copy->Format = GL_DEPTH_COMPONENT;
+		Copy->Bind(0);
+		FE_GL_ERROR(glTexStorage2D(GL_TEXTURE_CUBE_MAP, 1, Copy->InternalFormat, Size, Size));
+		Copy->SetFilterType(FE_TEXTURE_MINMAG_FILTER_TYPE::NEAREST);
+		Copy->UnBind();
+		ShadowMapDebugData.CubeShadowMapCopy = Copy;
+	}
+
+	FE_GL_ERROR(glCopyImageSubData(LocalLightShadowMaps, GL_TEXTURE_CUBE_MAP_ARRAY, 0, 0, 0, ShadowMapDebugLightIndex * 6,
+								   Copy->TextureID, GL_TEXTURE_CUBE_MAP, 0, 0, 0, 0, Size, Size, 6));
+
+	ShadowMapDebugData.LastUpdateFrameIndex = ENGINE.GetCurrentFrameIndex();
+	ShadowMapDebugData.LightPosition = glm::vec3(LocalLightsWithShadows[ShadowMapDebugLightIndex].Position);
+	ShadowMapDebugData.NearPlane = NearPlane;
+	ShadowMapDebugData.FarPlane = FarPlane;
+}
+
+void FERenderer::SetShadowMapDebugLight(FEEntity* LightEntity)
+{
+	const FEUUID NewLightID = LightEntity == nullptr ? FEUUID() : LightEntity->GetID();
+	if (NewLightID == ShadowMapDebugData.LightID)
+		return;
+
+	delete ShadowMapDebugData.CubeShadowMapCopy;
+	ShadowMapDebugData = FEShadowMapDebugData();
+	ShadowMapDebugData.LightID = NewLightID;
+}
+
+void FERenderer::SetShadowCascadesFrozen(const bool NewValue)
+{
+	ShadowMapDebugData.bFreezeCascades = NewValue;
+	ShadowMapDebugData.FrozenCascadesCameraPosition = glm::vec4(0.0f);
+}
+
+const FEShadowMapDebugData& FERenderer::GetShadowMapDebugData() const
+{
+	return ShadowMapDebugData;
 }
 
 void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntity, FECameraRenderingData* CurrentCameraRenderingData)
@@ -1147,13 +1209,21 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 		if (LightComponent.GetType() != FE_DIRECTIONAL_LIGHT || !LightComponent.IsLightEnabled())
 			continue;
 
-		if (LightComponent.IsCastShadows())
+		const bool bShadowMapDebugLight = LightEntity->GetID() == ShadowMapDebugData.LightID;
+		const bool bCascadesAreFrozen = bShadowMapDebugLight && ShadowMapDebugData.FrozenCascadesCameraPosition.w != 0.0f;
+		if (LightComponent.IsCastShadows() && !bCascadesAreFrozen)
 		{
 			LIGHT_SYSTEM.UpdateCascades(LightEntity, CurrentCameraComponent.GetFOV(), CurrentCameraComponent.GetAspectRatio(),
 										CurrentCameraComponent.GetNearPlane(), CurrentCameraComponent.GetFarPlane(),
 										CurrentCameraComponent.GetViewMatrix(), CurrentCameraComponent.GetForward(),
 										CurrentCameraComponent.GetRight(), CurrentCameraComponent.GetUp());
+
+			if (bShadowMapDebugLight && ShadowMapDebugData.bFreezeCascades)
+				ShadowMapDebugData.FrozenCascadesCameraPosition = glm::vec4(CurrentCameraTransformComponent.GetPosition(FE_WORLD_SPACE), 1.0f);
 		}
+
+		if (bShadowMapDebugLight && LightComponent.IsCastShadows())
+			ShadowMapDebugData.LastUpdateFrameIndex = ENGINE.GetCurrentFrameIndex();
 
 		DirectionalLightEntity = LightEntity;
 		break;

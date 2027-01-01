@@ -34,6 +34,7 @@ namespace FocalEngine
 		float BiasFixed = 0.0f;
 		float BiasVariableIntensity = 0.0f;
 		float Intensity = 0.0f;
+		glm::vec4 FrozenCascadesCameraPosition = glm::vec4(0.0f);
 	};
 
 	struct FECascadeData
@@ -103,6 +104,8 @@ namespace FocalEngine
 
 		float GetCSMXYDepth();
 		void SetCSMXYDepth(float NewValue);
+
+		const FECascadeData& GetCascadeData(int CascadeIndex) const;
 
 		float GetSpotAngle();
 		void SetSpotAngle(float NewValue);

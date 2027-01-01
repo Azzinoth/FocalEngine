@@ -67,6 +67,7 @@ struct FEDirectionalLight
 	float biasFixed;
 	float biasVariableIntensity;
 	float intensity;
+	vec4 frozenCascadesCameraPosition;
 };
 
 #define CSM_MAX_CASCADE 3
@@ -337,7 +338,7 @@ void main(void)
 	// debug csm
 	else if (debugFlag == 4)
 	{
-		float distanceToCam = length(FECameraPosition - FS_IN.worldPosition);
+		float distanceToCam = length(mix(FECameraPosition, directionalLight.frozenCascadesCameraPosition.xyz, directionalLight.frozenCascadesCameraPosition.w) - FS_IN.worldPosition);
 
 		// CSM0
 		if (distanceToCam <= directionalLight.CSMSizes[0] && IsInsideShadowMap((directionalLight.CSM0 * vec4(FS_IN.worldPosition, 1.0)).xyz * 0.5 + 0.5))
@@ -643,7 +644,7 @@ vec3 directionalLightColor(vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 ba
 		return Lo;
 
 	float shadow = 0.0;
-	float distanceToCam = length(FECameraPosition - FS_IN.worldPosition);
+	float distanceToCam = length(mix(FECameraPosition, directionalLight.frozenCascadesCameraPosition.xyz, directionalLight.frozenCascadesCameraPosition.w) - FS_IN.worldPosition);
 
 	// first cascade
 	vec4 vertexInLightSpace = directionalLight.CSM0 * vec4(FS_IN.worldPosition, 1.0);
