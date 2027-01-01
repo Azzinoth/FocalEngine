@@ -95,6 +95,7 @@ namespace FocalEngine
 		void PrepareForGameModelDeletion(const FEGameModel* GameModel);
 		void PrepareForPrefabDeletion(const FEPrefab* Prefab);
 		void PrepareForParticleEffectDeletion(const FEParticleEffect* ParticleEffect);
+		void PrepareForTextureDeletion(const FETexture* Texture);
 		bool IsUsingMaterial(const FEUUID& MaterialID);
 		void Clear();
 		void Update();

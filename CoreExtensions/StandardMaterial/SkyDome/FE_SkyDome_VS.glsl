@@ -3,11 +3,9 @@
 @In_Normal@
 @In_Tangent@
 
-@WorldMatrix@
 @ViewMatrix@
 @ProjectionMatrix@
 
-#define MAX_LIGHTS 64
 out VS_OUT
 {
 	vec3 fragPosition;
@@ -15,11 +13,9 @@ out VS_OUT
 
 void main(void)
 {
-	vs_out.fragPosition = vec3(FEWorldMatrix * vec4(FEPosition, 1.0));
+	vs_out.fragPosition = FEPosition;
 
-	mat4 onlyRotation = FEViewMatrix;
-	onlyRotation[3][0] = 0.0;
-	onlyRotation[3][1] = 0.0;
-	onlyRotation[3][2] = 0.0;
-	gl_Position = FEProjectionMatrix * onlyRotation * FEWorldMatrix * vec4(FEPosition, 1.0);
+	// Sky is around the camera and has the largest depth, so position and scale of the entity do not matter.
+	vec4 ClipPosition = FEProjectionMatrix * vec4(mat3(FEViewMatrix) * FEPosition, 1.0);
+	gl_Position = ClipPosition.xyww;
 }

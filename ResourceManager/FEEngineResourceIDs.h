@@ -33,6 +33,7 @@ namespace FocalEngine
 		inline constexpr FEUUID InstancedLineShader = FEUUID::from_string("1824a7e6-8f04-5648-8069-e24970caa7b7").value();
 		inline constexpr FEUUID ParticleShader = FEUUID::from_string("cb440bd7-6801-5f21-91f9-e6c78df3af67").value();
 		inline constexpr FEUUID SkyDomeShader = FEUUID::from_string("3bc9cee1-3c7c-5ca1-b645-792d9c6498ea").value();
+		inline constexpr FEUUID SkyCubeTextureShader = FEUUID::from_string("c1d2b9f4-6a0e-4b57-9c38-5f0e7a42d816").value();
 		inline constexpr FEUUID VirtualUICanvasShader = FEUUID::from_string("4fbcc234-75b8-562d-995d-5986074ca936").value();
 		inline constexpr FEUUID VolumetricShaderBasic = FEUUID::from_string("5c214c2c-2b48-521b-b2ed-a35cd57a2ef5").value();
 		inline constexpr FEUUID VolumetricShaderCloudLike = FEUUID::from_string("c70024ea-ebf6-53ca-accb-2c2f3fd15dc8").value();
@@ -46,7 +47,6 @@ namespace FocalEngine
 
 		// Materials.
 		inline constexpr FEUUID SolidColorMaterial = FEUUID::from_string("58e37694-4f98-5db0-a5c3-6ab47d41cc10").value();
-		inline constexpr FEUUID SkyDomeMaterial = FEUUID::from_string("11905b5d-0e60-5822-be0d-3cf7d4e34c93").value();
 		inline constexpr FEUUID GenericVRControllerMaterial = FEUUID::from_string("ece66eb9-eb9d-5c56-b531-5d22de2131e7").value();
 		inline constexpr FEUUID ShadowMapMaterial = FEUUID::from_string("5101b358-9090-58a1-9833-f5ec51662470").value();
 		inline constexpr FEUUID ShadowMapMaterialInstanced = FEUUID::from_string("33e26164-8b75-58e7-ae52-255a42fa9ecf").value();
@@ -58,7 +58,6 @@ namespace FocalEngine
 		// Game models.
 		inline constexpr FEUUID StandardGameModel = FEUUID::from_string("a5e423df-d923-5365-a0d6-22a5f62bb78f").value();
 		inline constexpr FEUUID GenericVRControllerGameModel = FEUUID::from_string("e993317b-8991-5b35-a564-2f1b7b775a57").value();
-		inline constexpr FEUUID SkyDomeGameModel = FEUUID::from_string("53ba921b-f9f1-50cb-ba05-a068f89f2d6f").value();
 
 		// Prefabs.
 		inline constexpr FEUUID FreeCameraPrefab = FEUUID::from_string("ff018bb9-0478-5dbe-96be-2b000e4ffb36").value();

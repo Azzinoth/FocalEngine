@@ -159,6 +159,12 @@ void FEScene::PrepareForResourceDeletion(const FEObject* Resource)
 			break;
 		}
 
+		case FE_TEXTURE:
+		{
+			PrepareForTextureDeletion(static_cast<const FETexture*>(Resource));
+			break;
+		}
+
 		default:
 			break;
 	}
@@ -208,6 +214,17 @@ void FEScene::PrepareForParticleEffectDeletion(const FEParticleEffect* ParticleE
 		FEParticleComponent& ParticleComponent = ParticleComponentsView.get<FEParticleComponent>(EnTTEntity);
 		if (ParticleComponent.GetParticleEffect() == ParticleEffect)
 			ParticleComponent.SetParticleEffect(nullptr);
+	}
+}
+
+void FEScene::PrepareForTextureDeletion(const FETexture* Texture)
+{
+	auto SkyDomeComponentsView = this->Registry.view<FESkyDomeComponent>();
+	for (entt::entity EnTTEntity : SkyDomeComponentsView)
+	{
+		FESkyDomeComponent& SkyDomeComponent = SkyDomeComponentsView.get<FESkyDomeComponent>(EnTTEntity);
+		if (SkyDomeComponent.GetCubeTexture() == Texture)
+			SkyDomeComponent.SetCubeTexture(nullptr);
 	}
 }
 

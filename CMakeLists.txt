@@ -104,6 +104,7 @@ file(GLOB ShadowMapMaterial_SRC
 )
 
 file(GLOB SkyDomeMaterial_SRC
+	"CoreExtensions/StandardMaterial/SkyDome/FE_SkyCubeTexture_FS.glsl"
 	"CoreExtensions/StandardMaterial/SkyDome/FE_SkyDome_FS.glsl"
 	"CoreExtensions/StandardMaterial/SkyDome/FE_SkyDome_VS.glsl"
 )

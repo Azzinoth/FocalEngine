@@ -1595,15 +1595,9 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 			continue;
 
 		if (!SKY_DOME_SYSTEM.IsEnabled())
-		{
-			CurrentEntity->SetComponentVisible(ComponentVisibilityType::GAME_MODEL, false);
 			break;
-		}
 
-		CurrentEntity->SetComponentVisible(ComponentVisibilityType::GAME_MODEL, true);
-		SetEntityForRendering(CurrentEntity);
-		RenderGameModelComponent(CurrentEntity, MainCameraEntity);
-		CurrentEntity->SetComponentVisible(ComponentVisibilityType::GAME_MODEL, false);
+		SKY_DOME_SYSTEM.Render(CurrentScene, SkyDomeComponent, CurrentCameraComponent.GetViewMatrix(), CurrentCameraComponent.GetProjectionMatrix());
 		// Only one sky dome is supported.
 		break;
 	}

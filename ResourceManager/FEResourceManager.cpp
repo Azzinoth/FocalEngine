@@ -2203,6 +2203,8 @@ void FEResourceManager::DeleteFETexture(const FETexture* Texture)
 		MaterialIterator++;
 	}
 
+	SCENE_MANAGER.PrepareForResourceDeletion(Texture);
+
 	// After we make sure that texture is no more referenced by any material, we can delete TextureIterator.
 	Textures.erase(Texture->GetID());
 

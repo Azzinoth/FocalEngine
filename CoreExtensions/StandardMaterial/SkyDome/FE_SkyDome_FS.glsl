@@ -7,6 +7,10 @@ out vec4 out_Color;
 
 uniform float FEGamma;
 uniform int debugFlag;
+uniform vec3 SunDirection;
+uniform float SunIntensity;
+uniform vec3 SkyColor;
+uniform float FinalColors;
 
 precision highp float;
 
@@ -117,36 +121,14 @@ vec3 atmosphere(vec3 r, vec3 r0, vec3 pSun, float iSun, float rPlanet, float rAt
     return iSun * (pRlh * kRlh * totalRlh + pMie * kMie * totalMie);
 }
 
-struct FEDirectionalLight
-{
-	vec3 position;
-	vec3 color;
-	vec3 direction;
-	mat4 CSM0;
-	mat4 CSM1;
-	mat4 CSM2;
-	mat4 CSM3;
-	vec4 CSMSizes;
-	int activeCascades;
-	float biasFixed;
-	float biasVariableIntensity;
-};
-
-layout (set = 0, binding = 1, std140) uniform directionalLightInfo
-{
-	FEDirectionalLight directionalLight;
-};
-
 void main(void)
 {
-	vec3 uSunPos = vec3(0.0, 0.3, -1.0);
-    uSunPos = -directionalLight.direction;
 	vec3 color = atmosphere(
         normalize(FS_IN.fragPosition),           // normalized ray direction
         vec3(0,6372e3,0),               // ray origin
-        uSunPos,                        // position of the sun
+        -SunDirection,                  // position of the sun
         //22.0,                           // intensity of the sun
-        directionalLight.color.r,
+        SunIntensity,
         6371e3,                         // radius of the planet in meters
         6471e3,                         // radius of the atmosphere in meters
         vec3(5.5e-6, 13.0e-6, 22.4e-6), // Rayleigh scattering coefficient
@@ -161,5 +143,7 @@ void main(void)
     color = 1.0 - exp(-1.0 * color);
     //vec3 mapped = vec3(1.0) - exp(-hdrColor * FEExposure);
 
-	out_Color = vec4(color, 1.0f);
+	out_Color = vec4(color * SkyColor, 1.0f);
+	if (FinalColors > 0.5)
+		out_Color.rgb = pow(1.0 - exp(-out_Color.rgb), vec3(1.0 / 2.2));
 }
