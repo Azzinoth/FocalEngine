@@ -1350,6 +1350,10 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 		glm::vec4 ClearColor = CurrentCameraComponent.GetClearColor();
 		FE_GL_ERROR(glClearColor(ClearColor.x, ClearColor.y, ClearColor.z, ClearColor.w));
 		FE_GL_ERROR(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
+
+		// Zero normal marks pixels without geometry.
+		const float NoNormal[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+		FE_GL_ERROR(glClearBufferfv(GL_COLOR, 2, NoNormal));
 	}
 
 	// Clearing motion vector buffer with black color.

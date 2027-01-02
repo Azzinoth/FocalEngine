@@ -52,6 +52,22 @@ vec2 WorldPositionToScreenUV(vec3 Position)
 	return ScreenUV.xy;
 }
 
+float WorldPositionToViewZ(vec3 Position)
+{
+	return (FEViewMatrix * vec4(Position, 1.0)).z;
+}
+
+// Pixels without geometry are infinitely far.
+float GetVisibleSurfaceViewZ(vec2 ScreenUV)
+{
+	ivec2 ScreenSize = textureSize(textures[3], 0);
+	ivec2 Pixel = clamp(ivec2(ScreenUV * ScreenSize), ivec2(0), ScreenSize - 1);
+	if (texelFetch(textures[1], Pixel, 0).rgb == vec3(0.0))
+		return -1.0e10;
+
+	return WorldPositionToViewZ(texelFetch(textures[3], Pixel, 0).rgb);
+}
+
 void main(void)
 {
 	float totalOcclusion = 0.0;
@@ -67,10 +83,10 @@ void main(void)
 		if (dot(CurrentNormal, CurrentSampleVectorOffset) < 0.0)
 			CurrentSampleVectorOffset = -CurrentSampleVectorOffset;
 			
-		vec2 ScreenUV = WorldPositionToScreenUV(getWorldPosition() + CurrentSampleVectorOffset);
-		float CurrentSampleZ = (FEViewMatrix * vec4(texture(textures[3], ScreenUV).rgb, 1.0)).z;
+		vec3 SamplePosition = getWorldPosition() + CurrentSampleVectorOffset;
+		float CurrentSampleZ = GetVisibleSurfaceViewZ(WorldPositionToScreenUV(SamplePosition));
 	
-		if (PixelZ < CurrentSampleZ - Bias)
+		if (WorldPositionToViewZ(SamplePosition) < CurrentSampleZ - Bias)
 		{
 			totalOcclusion += 1.0;
 			if (Radius < abs(PixelZ - (CurrentSampleZ - Bias)))
@@ -90,10 +106,10 @@ void main(void)
 			if (dot(CurrentNormal, CurrentSampleVectorOffset) < 0.0)
 				CurrentSampleVectorOffset = -CurrentSampleVectorOffset;
 			
-			ScreenUV = WorldPositionToScreenUV(getWorldPosition() + CurrentSampleVectorOffset);
-			float CurrentSampleZ = (FEViewMatrix * vec4(texture(textures[3], ScreenUV).rgb, 1.0)).z;
+			vec3 SamplePosition = getWorldPosition() + CurrentSampleVectorOffset;
+			float CurrentSampleZ = GetVisibleSurfaceViewZ(WorldPositionToScreenUV(SamplePosition));
 	
-			if (PixelZ < CurrentSampleZ - Bias)
+			if (WorldPositionToViewZ(SamplePosition) < CurrentSampleZ - Bias)
 			{
 				totalOcclusion += 1.0;
 				if (RadiusSmallDetails < abs(PixelZ - (CurrentSampleZ - Bias)))
@@ -101,7 +117,7 @@ void main(void)
 			}
 		}
 
-		outColor.r -= (1.0f - totalOcclusion / SampleCount) * SmallDetailsWeight;
+		outColor.r -= totalOcclusion / SampleCount * SmallDetailsWeight;
 	}
 
 	outColor.r = clamp(outColor.r, 0.0f, 1.0f);
