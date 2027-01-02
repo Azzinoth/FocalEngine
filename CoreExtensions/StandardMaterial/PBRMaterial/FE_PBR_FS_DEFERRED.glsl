@@ -49,6 +49,8 @@ struct FELight
 @CSM@
 // shadows of point and spot lights, one cube map for each light.
 layout (binding = 27) uniform samplerCubeArrayShadow LocalLightShadowMaps;
+layout (binding = 26) uniform samplerCube ReflectionProbeCubeTexture;
+uniform float ReflectionProbeIntensity;
 
 // terrain part
 @Texture@ heightMap;
@@ -172,6 +174,7 @@ vec3 fresnelSchlick(float cosTheta, vec3 F0)
 vec3 directionalLightColor(vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 baseColor);
 vec3 pointLightColor(FELight light, vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 baseColor);
 vec3 spotLightColor(FELight light, vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 baseColor);
+vec3 GetReflectionFromProbe(vec3 Normal, vec3 ViewDirection, vec3 Albedo);
 bool IsInsideShadowMap(vec3 PositionInShadowMap);
 float shadowCalculationCSM0(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir);
 float shadowCalculationCSM1(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir);
@@ -319,6 +322,9 @@ void main(void)
 
 	vec3 normal = getNormal();
 	
+	if (ReflectionProbeIntensity > 0.0)
+		ambientColor = ambientColor * (1.0 - getMetalness()) + GetReflectionFromProbe(normal, viewDirection, baseColor);
+
 	outColor = vec4(ambientColor * getAO(), 1.0f);
 
 	for (int i = 0; i < MAX_LIGHTS; i++)
@@ -530,6 +536,26 @@ vec3 GetReflectedLight(vec3 Normal, vec3 ViewDirection, vec3 LightDirection, vec
 	vec3 Diffuse = (1.0 - Fresnel) * (1.0 - Metalness) * Albedo / PI;
 
 	return (Diffuse + Specular) * NdotL;
+}
+
+vec3 GetReflectionFromProbe(vec3 Normal, vec3 ViewDirection, vec3 Albedo)
+{
+	// Normals in the G-buffer are shorter than 1 when normal map intensity is below 1.
+	vec3 UnitNormal = normalize(Normal);
+	float Roughness = getRoughness();
+
+	// Last mipmaps have too few pixels to show a direction.
+	float MipmapLevel = Roughness * max(textureQueryLevels(ReflectionProbeCubeTexture) - 3, 0);
+	vec3 IncomingLight = textureLod(ReflectionProbeCubeTexture, reflect(-ViewDirection, UnitNormal), MipmapLevel).rgb;
+
+	// Approximation from "Physically Based Shading on Mobile" by Brian Karis.
+	vec4 RoughnessFactors = Roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+	float EdgeFactor = min(RoughnessFactors.x * RoughnessFactors.x, exp2(-9.28 * max(dot(UnitNormal, ViewDirection), 0.0)));
+	EdgeFactor = EdgeFactor * RoughnessFactors.x + RoughnessFactors.y;
+	vec2 ScaleAndBias = vec2(-1.04, 1.04) * EdgeFactor + RoughnessFactors.zw;
+	vec3 F0 = mix(vec3(0.04), Albedo, getMetalness());
+
+	return IncomingLight * (F0 * ScaleAndBias.x + ScaleAndBias.y) * ReflectionProbeIntensity;
 }
 
 vec3 directionalLightColor(vec3 normal, vec3 fragPosition, vec3 viewDir, vec3 baseColor)
