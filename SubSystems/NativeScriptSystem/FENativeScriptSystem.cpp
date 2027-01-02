@@ -231,7 +231,7 @@ void FENativeScriptSystem::SaveVariableToJSON(Json::Value& Root, FEScriptVariabl
 		else if (VariableInfo.Type == "glm::vec3") SaveVariableTTypeToJSON<glm::vec3>(Root[VariableName]["Value"], VariableInfo.Getter(Core));
 		else if (VariableInfo.Type == "glm::vec4") SaveVariableTTypeToJSON<glm::vec4>(Root[VariableName]["Value"], VariableInfo.Getter(Core));
 		else if (VariableInfo.Type == "glm::quat") SaveVariableTTypeToJSON<glm::quat>(Root[VariableName]["Value"], VariableInfo.Getter(Core));
-		else if (VariableInfo.Type == "string") SaveVariableTTypeToJSON<std::string>(Root[VariableName]["Value"], VariableInfo.Getter(Core));
+		else if (VariableInfo.Type == "std::string") SaveVariableTTypeToJSON<std::string>(Root[VariableName]["Value"], VariableInfo.Getter(Core));
 		else if (VariableInfo.Type == "FEPrefab*") SaveVariableTTypeToJSON<FEPrefab*>(Root[VariableName]["Value"], VariableInfo.Getter(Core));
 	}
 }
@@ -279,6 +279,9 @@ void FENativeScriptSystem::LoadVariableFromJSON(Json::Value& Root, FEScriptVaria
 		return;
 	}
 
+	if (!Root.isMember("Value"))
+		return;
+
 	if (VariableInfo.Type.find("vector<") != std::string::npos || VariableInfo.Type.find("std::vector<") != std::string::npos)
 	{
 		if (VariableInfo.Type.find("float>") != std::string::npos) VariableInfo.Setter(Core, LoadArrayVariableTTypeToJSON<float>(Root["Value"]));
@@ -299,7 +302,7 @@ void FENativeScriptSystem::LoadVariableFromJSON(Json::Value& Root, FEScriptVaria
 		else if (VariableInfo.Type == "glm::vec3") VariableInfo.Setter(Core, LoadVariableTTypeToJSON<glm::vec3>(Root["Value"]));
 		else if (VariableInfo.Type == "glm::vec4") VariableInfo.Setter(Core, LoadVariableTTypeToJSON<glm::vec4>(Root["Value"]));
 		else if (VariableInfo.Type == "glm::quat") VariableInfo.Setter(Core, LoadVariableTTypeToJSON<glm::quat>(Root["Value"]));
-		else if (VariableInfo.Type == "string") VariableInfo.Setter(Core, LoadVariableTTypeToJSON<std::string>(Root["Value"]));
+		else if (VariableInfo.Type == "std::string") VariableInfo.Setter(Core, LoadVariableTTypeToJSON<std::string>(Root["Value"]));
 		else if (VariableInfo.Type == "FEPrefab*") VariableInfo.Setter(Core, LoadVariableTTypeToJSON<FEPrefab*>(Root["Value"]));
 	}
 }
@@ -1255,7 +1258,7 @@ bool FENativeScriptSystem::IsEqualScriptVariable(FEScriptVariableInfo& VariableI
 		else if (VariableInfo.Type == "glm::vec3") return IsEqualTType<glm::vec3>(FirstScriptVariable, SecondScriptVariable);
 		else if (VariableInfo.Type == "glm::vec4") return IsEqualTType<glm::vec4>(FirstScriptVariable, SecondScriptVariable);
 		else if (VariableInfo.Type == "glm::quat") return IsEqualTType<glm::quat>(FirstScriptVariable, SecondScriptVariable);
-		else if (VariableInfo.Type == "string") return IsEqualTType<std::string>(FirstScriptVariable, SecondScriptVariable);
+		else if (VariableInfo.Type == "std::string") return IsEqualTType<std::string>(FirstScriptVariable, SecondScriptVariable);
 		else if (VariableInfo.Type == "FEPrefab*") return IsEqualTType<FEPrefab*>(FirstScriptVariable, SecondScriptVariable);
 	}
 
