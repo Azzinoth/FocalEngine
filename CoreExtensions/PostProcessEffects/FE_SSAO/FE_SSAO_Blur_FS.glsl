@@ -1,45 +1,35 @@
 in vec2 textureCoords;
+// Red is SSAO, green is view space Z.
 @Texture@ SSAOTexture;
-@Texture@ SceneDepthTexture;
-@Texture@ SceneNormalsTexture;
 uniform vec2 FEBlurDirection;
-uniform float BlurRadius;
 
 out vec4 out_Color;
 
-#define KERNEL_COUNT 11
-float BlurKernels[KERNEL_COUNT] = float[](0.0093, 0.028002, 0.065984, 0.121703, 0.175713, 0.198596, 0.175713, 0.121703, 0.065984, 0.028002, 0.0093);
+#define KERNEL_RADIUS 3
+#define DEPTH_TOLERANCE 0.02
 
 void main(void)
 {
-	vec2 TexelSize = 1.0 / textureSize(SSAOTexture, 0);
+	ivec2 PixelPosition = ivec2(gl_FragCoord.xy);
+	ivec2 LastPixel = textureSize(SSAOTexture, 0) - 1;
 
-	vec2 BlurTextureCoords[KERNEL_COUNT];
-	vec2 CenterTexCoords = textureCoords;
+	vec2 Center = texelFetch(SSAOTexture, PixelPosition, 0).rg;
+	float Sum = Center.r;
+	float WeightSum = 1.0;
 
-	float OriginalDepthValue = texture(SceneDepthTexture, CenterTexCoords).r;
-	vec3 OriginalNormal = texture(SceneNormalsTexture, CenterTexCoords).rgb;
-
-	for (int i = -5; i <= 5; i++)
+	for (int i = -KERNEL_RADIUS; i <= KERNEL_RADIUS; i++)
 	{
-		BlurTextureCoords[i + 5] = CenterTexCoords + (TexelSize * FEBlurDirection) * i * BlurRadius;
+		if (i == 0)
+			continue;
+
+		ivec2 SamplePosition = clamp(PixelPosition + ivec2(FEBlurDirection) * i, ivec2(0), LastPixel);
+		vec2 Sample = texelFetch(SSAOTexture, SamplePosition, 0).rg;
+
+		float DepthWeight = max(0.0, 1.0 - abs(Sample.g - Center.g) / (-Center.g * DEPTH_TOLERANCE));
+		float Weight = DepthWeight * (1.0 - abs(float(i)) * 0.15);
+		Sum += Sample.r * Weight;
+		WeightSum += Weight;
 	}
 
-	out_Color = vec4(0.0);
-
-	for (int i = 0; i < KERNEL_COUNT; i++)
-	{
-		float KernelDepthValue = texture(SceneDepthTexture, BlurTextureCoords[i]).r;
-		vec3 KernelNormal = texture(SceneNormalsTexture, BlurTextureCoords[i]).rgb;
-
-		if (abs(OriginalDepthValue - KernelDepthValue) < 0.0001f &&
-			dot(OriginalNormal, KernelNormal) > 0.9f)
-		{
-			out_Color += texture(SSAOTexture, BlurTextureCoords[i]) * BlurKernels[i];
-		}
-		else
-		{
-			out_Color += texture(SSAOTexture, CenterTexCoords) * BlurKernels[i];
-		}
-	}
+	out_Color = vec4(Sum / WeightSum, Center.g, 0.0, 1.0);
 }

@@ -1350,10 +1350,6 @@ void FERenderer::RenderInternal(FEScene* CurrentScene, FEEntity* MainCameraEntit
 		glm::vec4 ClearColor = CurrentCameraComponent.GetClearColor();
 		FE_GL_ERROR(glClearColor(ClearColor.x, ClearColor.y, ClearColor.z, ClearColor.w));
 		FE_GL_ERROR(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
-
-		// Zero normal marks pixels without geometry.
-		const float NoNormal[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-		FE_GL_ERROR(glClearBufferfv(GL_COLOR, 2, NoNormal));
 	}
 
 	// Clearing motion vector buffer with black color.
@@ -2726,13 +2722,11 @@ void FERenderer::UpdateSSAO(FEEntity* Camera)
 		CurrentCameraRenderingData->SSAO->Shader = RESOURCE_MANAGER.GetShader(FEEngineResourceIDs::SSAOShader);
 
 	CurrentCameraRenderingData->SSAO->Shader->UpdateUniformData("SampleCount", CameraComponent.GetSSAOSampleCount());
-	
-	CurrentCameraRenderingData->SSAO->Shader->UpdateUniformData("SmallDetails", CameraComponent.IsSSAOSmallDetailsEnabled() ? 1.0f : 0.0f);
 	CurrentCameraRenderingData->SSAO->Shader->UpdateUniformData("Bias", CameraComponent.GetSSAOBias());
 	CurrentCameraRenderingData->SSAO->Shader->UpdateUniformData("Radius", CameraComponent.GetSSAORadius());
-	CurrentCameraRenderingData->SSAO->Shader->UpdateUniformData("RadiusSmallDetails", CameraComponent.GetSSAORadiusSmallDetails());
-	CurrentCameraRenderingData->SSAO->Shader->UpdateUniformData("SmallDetailsWeight", CameraComponent.GetSSAOSmallDetailsWeight());
-	
+	CurrentCameraRenderingData->SSAO->Shader->UpdateUniformData("Strength", CameraComponent.GetSSAOStrength());
+
+	CurrentCameraRenderingData->GBuffer->GFrameBuffer->GetDepthAttachment()->Bind(5);
 	CurrentCameraRenderingData->SSAO->Shader->Start();
 	LoadStandardUniforms(CurrentCameraRenderingData->SSAO->Shader, true, CurrentCameraRenderingData->CameraEntity);
 	CurrentCameraRenderingData->SSAO->Shader->LoadUniformsDataToGPU();
@@ -2747,41 +2741,26 @@ void FERenderer::UpdateSSAO(FEEntity* Camera)
 
 	if (CameraComponent.IsSSAOResultBlurred())
 	{
-		// First blur stage
 		FEShader* BlurShader = RESOURCE_MANAGER.GetShader(FEEngineResourceIDs::SSAOBlurShader);
 		BlurShader->Start();
-		if (BlurShader->HasUniform("FEBlurDirection"))
-			BlurShader->UpdateUniformData("FEBlurDirection", glm::vec2(0.0f, 1.0f));
-		if (BlurShader->HasUniform("BlurRadius"))
-			BlurShader->UpdateUniformData("BlurRadius", 1.3f);
 
-		BlurShader->LoadUniformsDataToGPU();
+		FEFramebuffer* Source = CurrentCameraRenderingData->SSAO->FB;
+		FEFramebuffer* Destination = CurrentCameraRenderingData->SSAO->BlurFB;
+		for (const glm::vec2& BlurDirection : { glm::vec2(0.0f, 1.0f), glm::vec2(1.0f, 0.0f) })
+		{
+			Destination->Bind();
+			Source->GetColorAttachment()->Bind(0);
+			BlurShader->UpdateUniformData("FEBlurDirection", BlurDirection);
+			BlurShader->LoadUniformsDataToGPU();
 
-		CurrentCameraRenderingData->SSAO->FB->GetColorAttachment()->Bind(0);
-		CurrentCameraRenderingData->SceneToTextureFB->GetDepthAttachment()->Bind(1);
-		CurrentCameraRenderingData->GBuffer->Normals->Bind(2);
-		FE_GL_ERROR(glBindVertexArray(RESOURCE_MANAGER.GetMesh(FEEngineResourceIDs::PlaneMesh)->GetVaoID()));
-		FE_GL_ERROR(glEnableVertexAttribArray(0));
-		FE_GL_ERROR(glDrawElements(GL_TRIANGLES, RESOURCE_MANAGER.GetMesh(FEEngineResourceIDs::PlaneMesh)->GetVertexCount(), GL_UNSIGNED_INT, 0));
-		FE_GL_ERROR(glDisableVertexAttribArray(0));
-		FE_GL_ERROR(glBindVertexArray(0));
+			FE_GL_ERROR(glBindVertexArray(RESOURCE_MANAGER.GetMesh(FEEngineResourceIDs::PlaneMesh)->GetVaoID()));
+			FE_GL_ERROR(glEnableVertexAttribArray(0));
+			FE_GL_ERROR(glDrawElements(GL_TRIANGLES, RESOURCE_MANAGER.GetMesh(FEEngineResourceIDs::PlaneMesh)->GetVertexCount(), GL_UNSIGNED_INT, 0));
+			FE_GL_ERROR(glDisableVertexAttribArray(0));
+			FE_GL_ERROR(glBindVertexArray(0));
 
-		// Second blur stage
-		if (BlurShader->HasUniform("FEBlurDirection"))
-			BlurShader->UpdateUniformData("FEBlurDirection", glm::vec2(1.0f, 0.0f));
-		if (BlurShader->HasUniform("BlurRadius"))
-			BlurShader->UpdateUniformData("BlurRadius", 1.3f);
-
-		BlurShader->LoadUniformsDataToGPU();
-
-		CurrentCameraRenderingData->SSAO->FB->GetColorAttachment()->Bind(0);
-		CurrentCameraRenderingData->SceneToTextureFB->GetDepthAttachment()->Bind(1);
-		CurrentCameraRenderingData->GBuffer->Normals->Bind(2);
-		FE_GL_ERROR(glBindVertexArray(RESOURCE_MANAGER.GetMesh(FEEngineResourceIDs::PlaneMesh)->GetVaoID()));
-		FE_GL_ERROR(glEnableVertexAttribArray(0));
-		FE_GL_ERROR(glDrawElements(GL_TRIANGLES, RESOURCE_MANAGER.GetMesh(FEEngineResourceIDs::PlaneMesh)->GetVertexCount(), GL_UNSIGNED_INT, 0));
-		FE_GL_ERROR(glDisableVertexAttribArray(0));
-		FE_GL_ERROR(glBindVertexArray(0));
+			std::swap(Source, Destination);
+		}
 
 		BlurShader->Stop();
 
@@ -3661,18 +3640,28 @@ FESSAO::FESSAO(FEFramebuffer* MainFrameBuffer)
 
 void FESSAO::InitializeResources(FEFramebuffer* MainFrameBuffer)
 {
-	FB = RESOURCE_MANAGER.CreateFramebuffer(FE_COLOR_ATTACHMENT, MainFrameBuffer->GetColorAttachment()->GetWidth(), MainFrameBuffer->GetColorAttachment()->GetHeight(), false);
+	const int Width = MainFrameBuffer->GetColorAttachment()->GetWidth();
+	const int Height = MainFrameBuffer->GetColorAttachment()->GetHeight();
+
+	FB = RESOURCE_MANAGER.CreateFramebuffer(0, Width, Height);
+	FB->SetColorAttachment(RESOURCE_MANAGER.CreateTexture(GL_RG16F, GL_RG, Width, Height));
+
+	BlurFB = RESOURCE_MANAGER.CreateFramebuffer(0, Width, Height);
+	BlurFB->SetColorAttachment(RESOURCE_MANAGER.CreateTexture(GL_RG16F, GL_RG, Width, Height));
+
 	Shader = RESOURCE_MANAGER.GetShader(FEEngineResourceIDs::SSAOShader);
 }
 
 FESSAO::~FESSAO()
 {
 	delete FB;
+	delete BlurFB;
 }
 
 void FESSAO::RenderTargetResize(FEFramebuffer* MainFrameBuffer)
 {
 	delete FB;
+	delete BlurFB;
 	InitializeResources(MainFrameBuffer);
 }
 

@@ -472,16 +472,6 @@ void FECameraComponent::SetSSAOSampleCount(int NewValue)
 	SSAOSampleCount = NewValue;
 }
 
-bool FECameraComponent::IsSSAOSmallDetailsEnabled()
-{
-	return bSSAOSmallDetails;
-}
-
-void FECameraComponent::SetSSAOSmallDetailsEnabled(const bool NewValue)
-{
-	bSSAOSmallDetails = NewValue;
-}
-
 bool FECameraComponent::IsSSAOResultBlurred()
 {
 	return bSSAOBlurred;
@@ -512,24 +502,17 @@ void FECameraComponent::SetSSAORadius(const float NewValue)
 	SSAORadius = NewValue;
 }
 
-float FECameraComponent::GetSSAORadiusSmallDetails()
+float FECameraComponent::GetSSAOStrength()
 {
-	return SSAORadiusSmallDetails;
+	return SSAOStrength;
 }
 
-void FECameraComponent::SetSSAORadiusSmallDetails(const float NewValue)
+void FECameraComponent::SetSSAOStrength(float NewValue)
 {
-	SSAORadiusSmallDetails = NewValue;
-}
+	if (NewValue < 0.0f)
+		NewValue = 0.0f;
 
-float FECameraComponent::GetSSAOSmallDetailsWeight()
-{
-	return SSAOSmallDetailsWeight;
-}
-
-void FECameraComponent::SetSSAOSmallDetailsWeight(const float NewValue)
-{
-	SSAOSmallDetailsWeight = NewValue;
+	SSAOStrength = NewValue;
 }
 
 bool FECameraComponent::IsDistanceFogEnabled()

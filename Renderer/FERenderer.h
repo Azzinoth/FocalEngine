@@ -43,6 +43,7 @@ namespace FocalEngine
 		void RenderTargetResize(FEFramebuffer* MainFrameBuffer);
 
 		FEFramebuffer* FB = nullptr;
+		FEFramebuffer* BlurFB = nullptr;
 		FEShader* Shader = nullptr;
 	public:
 		~FESSAO();

@@ -121,23 +121,18 @@ namespace FocalEngine
 		int GetSSAOSampleCount();
 		void SetSSAOSampleCount(int NewValue);
 
-		bool IsSSAOSmallDetailsEnabled();
-		void SetSSAOSmallDetailsEnabled(const bool NewValue);
-
 		bool IsSSAOResultBlurred();
 		void SetSSAOResultBlurred(const bool NewValue);
 
 		float GetSSAOBias();
 		void SetSSAOBias(const float NewValue);
 
+		// In meters.
 		float GetSSAORadius();
 		void SetSSAORadius(const float NewValue);
 
-		float GetSSAORadiusSmallDetails();
-		void SetSSAORadiusSmallDetails(const float NewValue);
-
-		float GetSSAOSmallDetailsWeight();
-		void SetSSAOSmallDetailsWeight(const float NewValue);
+		float GetSSAOStrength();
+		void SetSSAOStrength(float NewValue);
 
 		//************** Distance Fog **************
 		bool IsDistanceFogEnabled();
@@ -227,13 +222,11 @@ namespace FocalEngine
 		bool bSSAOActive = true;
 		int SSAOSampleCount = 16;
 
-		bool bSSAOSmallDetails = true;
 		bool bSSAOBlurred = true;
 
 		float SSAOBias = 0.013f;
-		float SSAORadius = 10.0f;
-		float SSAORadiusSmallDetails = 0.4f;
-		float SSAOSmallDetailsWeight = 0.2f;
+		float SSAORadius = 1.0f;
+		float SSAOStrength = 1.5f;
 
 		//************** Distance Fog **************
 		float DistanceFogDensity = 0.007f;

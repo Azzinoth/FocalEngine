@@ -363,14 +363,11 @@ Json::Value FECameraSystem::CameraComponentToJson(FEEntity* Entity)
 	// *********** SSAO ***********
 	Root["SSAO"]["isSSAO Active"] = CameraComponent.IsSSAOEnabled();
 	Root["SSAO"]["Sample Count"] = CameraComponent.GetSSAOSampleCount();
-
-	Root["SSAO"]["Small Details"] = CameraComponent.IsSSAOSmallDetailsEnabled();
 	Root["SSAO"]["Blured"] = CameraComponent.IsSSAOResultBlurred();
 
 	Root["SSAO"]["Bias"] = CameraComponent.GetSSAOBias();
-	Root["SSAO"]["Radius"] = CameraComponent.GetSSAORadius();
-	Root["SSAO"]["Radius Small Details"] = CameraComponent.GetSSAORadiusSmallDetails();
-	Root["SSAO"]["Small Details Weight"] = CameraComponent.GetSSAOSmallDetailsWeight();
+	Root["SSAO"]["Radius In Meters"] = CameraComponent.GetSSAORadius();
+	Root["SSAO"]["Strength"] = CameraComponent.GetSSAOStrength();
 
 	return Root;
 }
@@ -432,15 +429,16 @@ void FECameraSystem::CameraComponentFromJson(FEEntity* Entity, const Json::Value
 	// *********** SSAO ***********
 	CameraComponent.SetSSAOEnabled(Root["SSAO"]["isSSAO Active"].asBool());
 	CameraComponent.SetSSAOSampleCount(Root["SSAO"]["Sample Count"].asInt());
-
-	CameraComponent.SetSSAOSmallDetailsEnabled(Root["SSAO"]["Small Details"].asBool());
 	CameraComponent.SetSSAOResultBlurred(Root["SSAO"]["Blured"].asBool());
 
 	CameraComponent.SetSSAOBias(Root["SSAO"]["Bias"].asFloat());
-	CameraComponent.SetSSAORadius(Root["SSAO"]["Radius"].asFloat());
+	if (Root["SSAO"].isMember("Radius In Meters"))
+		CameraComponent.SetSSAORadius(Root["SSAO"]["Radius In Meters"].asFloat());
+	else // Old format, radius of 10 was about 1 meter.
+		CameraComponent.SetSSAORadius(Root["SSAO"]["Radius"].asFloat() * 0.1f);
 
-	CameraComponent.SetSSAORadiusSmallDetails(Root["SSAO"]["Radius Small Details"].asFloat());
-	CameraComponent.SetSSAOSmallDetailsWeight(Root["SSAO"]["Small Details Weight"].asFloat());
+	if (Root["SSAO"].isMember("Strength"))
+		CameraComponent.SetSSAOStrength(Root["SSAO"]["Strength"].asFloat());
 }
 
 bool FECameraSystem::SetCameraRenderingPipeline(FEEntity* CameraEntity, FERenderingPipeline NewPipeline)
