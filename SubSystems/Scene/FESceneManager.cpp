@@ -101,6 +101,7 @@ void FESceneManager::RegisterAllComponentCallbacks(FEScene* Scene)
 	Scene->Registry.on_construct<FEVirtualUIComponent>().connect<&FESceneManager::OnComponentConstructWrapper<FEVirtualUIComponent>>();
 	Scene->Registry.on_construct<FENativeScriptComponent>().connect<&FESceneManager::OnComponentConstructWrapper<FENativeScriptComponent>>();
 	Scene->Registry.on_construct<FEParticleComponent>().connect<&FESceneManager::OnComponentConstructWrapper<FEParticleComponent>>();
+	Scene->Registry.on_construct<FEReflectionProbeComponent>().connect<&FESceneManager::OnComponentConstructWrapper<FEReflectionProbeComponent>>();
 
 	Scene->Registry.on_destroy<FETagComponent>().connect<&FESceneManager::OnComponentDestroyWrapper<FETagComponent>>();
 	Scene->Registry.on_destroy<FETransformComponent>().connect<&FESceneManager::OnComponentDestroyWrapper<FETransformComponent>>();
@@ -118,6 +119,7 @@ void FESceneManager::RegisterAllComponentCallbacks(FEScene* Scene)
 	Scene->Registry.on_destroy<FEVirtualUIComponent>().connect<&FESceneManager::OnComponentDestroyWrapper<FEVirtualUIComponent>>();
 	Scene->Registry.on_destroy<FENativeScriptComponent>().connect<&FESceneManager::OnComponentDestroyWrapper<FENativeScriptComponent>>();
 	Scene->Registry.on_destroy<FEParticleComponent>().connect<&FESceneManager::OnComponentDestroyWrapper<FEParticleComponent>>();
+	Scene->Registry.on_destroy<FEReflectionProbeComponent>().connect<&FESceneManager::OnComponentDestroyWrapper<FEReflectionProbeComponent>>();
 
 	Scene->Registry.on_update<FETagComponent>().connect<&FESceneManager::OnComponentUpdateWrapper<FETagComponent>>();
 	Scene->Registry.on_update<FETransformComponent>().connect<&FESceneManager::OnComponentUpdateWrapper<FETransformComponent>>();
@@ -135,6 +137,7 @@ void FESceneManager::RegisterAllComponentCallbacks(FEScene* Scene)
 	Scene->Registry.on_update<FEVirtualUIComponent>().connect<&FESceneManager::OnComponentUpdateWrapper<FEVirtualUIComponent>>();
 	Scene->Registry.on_update<FENativeScriptComponent>().connect<&FESceneManager::OnComponentUpdateWrapper<FENativeScriptComponent>>();
 	Scene->Registry.on_update<FEParticleComponent>().connect<&FESceneManager::OnComponentUpdateWrapper<FEParticleComponent>>();
+	Scene->Registry.on_update<FEReflectionProbeComponent>().connect<&FESceneManager::OnComponentUpdateWrapper<FEReflectionProbeComponent>>();
 }
 
 void FESceneManager::UnRegisterAllComponentCallbacks(FEScene* Scene)
@@ -155,6 +158,7 @@ void FESceneManager::UnRegisterAllComponentCallbacks(FEScene* Scene)
 	Scene->Registry.on_construct<FEVirtualUIComponent>().disconnect<&FESceneManager::OnComponentConstructWrapper<FEVirtualUIComponent>>();
 	Scene->Registry.on_construct<FENativeScriptComponent>().disconnect<&FESceneManager::OnComponentConstructWrapper<FENativeScriptComponent>>();
 	Scene->Registry.on_construct<FEParticleComponent>().disconnect<&FESceneManager::OnComponentConstructWrapper<FEParticleComponent>>();
+	Scene->Registry.on_construct<FEReflectionProbeComponent>().disconnect<&FESceneManager::OnComponentConstructWrapper<FEReflectionProbeComponent>>();
 
 	Scene->Registry.on_destroy<FETagComponent>().disconnect<&FESceneManager::OnComponentDestroyWrapper<FETagComponent>>();
 	Scene->Registry.on_destroy<FETransformComponent>().disconnect<&FESceneManager::OnComponentDestroyWrapper<FETransformComponent>>();
@@ -172,6 +176,7 @@ void FESceneManager::UnRegisterAllComponentCallbacks(FEScene* Scene)
 	Scene->Registry.on_destroy<FEVirtualUIComponent>().disconnect<&FESceneManager::OnComponentDestroyWrapper<FEVirtualUIComponent>>();
 	Scene->Registry.on_destroy<FENativeScriptComponent>().disconnect<&FESceneManager::OnComponentDestroyWrapper<FENativeScriptComponent>>();
 	Scene->Registry.on_destroy<FEParticleComponent>().disconnect<&FESceneManager::OnComponentDestroyWrapper<FEParticleComponent>>();
+	Scene->Registry.on_destroy<FEReflectionProbeComponent>().disconnect<&FESceneManager::OnComponentDestroyWrapper<FEReflectionProbeComponent>>();
 
 	Scene->Registry.on_update<FETagComponent>().disconnect<&FESceneManager::OnComponentUpdateWrapper<FETagComponent>>();
 	Scene->Registry.on_update<FETransformComponent>().disconnect<&FESceneManager::OnComponentUpdateWrapper<FETransformComponent>>();
@@ -189,6 +194,7 @@ void FESceneManager::UnRegisterAllComponentCallbacks(FEScene* Scene)
 	Scene->Registry.on_update<FEVirtualUIComponent>().disconnect<&FESceneManager::OnComponentUpdateWrapper<FEVirtualUIComponent>>();
 	Scene->Registry.on_update<FENativeScriptComponent>().disconnect<&FESceneManager::OnComponentUpdateWrapper<FENativeScriptComponent>>();
 	Scene->Registry.on_update<FEParticleComponent>().disconnect<&FESceneManager::OnComponentUpdateWrapper<FEParticleComponent>>();
+	Scene->Registry.on_update<FEReflectionProbeComponent>().disconnect<&FESceneManager::OnComponentUpdateWrapper<FEReflectionProbeComponent>>();
 }
 
 std::vector<FEUUID> FESceneManager::GetSceneIDList()

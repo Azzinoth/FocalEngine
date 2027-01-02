@@ -13,4 +13,5 @@
 #include "FEPrefabInstanceSystem.h"
 #include "FEVirtualUISystem.h"
 #include "FEParticleSystem.h"
+#include "FEReflectionProbeSystem.h"
 #include "../../../NativeScriptSystem/FENativeScriptProject.h"

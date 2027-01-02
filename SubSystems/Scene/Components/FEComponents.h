@@ -18,6 +18,7 @@
 #include "FEVirtualUIComponent.h"
 #include "FENativeScriptComponent.h"
 #include "FEParticleComponent.h"
+#include "FEReflectionProbeComponent.h"
 
 #include "entt.hpp"
 
@@ -91,6 +92,7 @@ namespace FocalEngine
         friend class FEVirtualUISystem;
 		friend class FENativeScriptSystem;
 		friend class FEParticleSystem;
+		friend class FEReflectionProbeSystem;
 
         std::map<entt::id_type, FEComponentTypeInfo> ComponentIDToInfo;
         std::map<const std::type_info*, std::function<std::vector<FEUUID>(FEScene*)>> FunctionsToGetEntityIDListWith;

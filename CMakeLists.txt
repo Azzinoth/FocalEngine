@@ -316,6 +316,8 @@ file(GLOB Scene_Components_SRC
 	"SubSystems/Scene/Components/FENativeScriptComponent.cpp"
 	"SubSystems/Scene/Components/FEParticleComponent.h"
 	"SubSystems/Scene/Components/FEParticleComponent.cpp"
+	"SubSystems/Scene/Components/FEReflectionProbeComponent.h"
+	"SubSystems/Scene/Components/FEReflectionProbeComponent.cpp"
 )
 
 file(GLOB Scene_Component_Systems_SRC
@@ -344,6 +346,8 @@ file(GLOB Scene_Component_Systems_SRC
 	"SubSystems/Scene/Components/Systems/FEVirtualUISystem.cpp"
 	"SubSystems/Scene/Components/Systems/FEParticleSystem.h"
 	"SubSystems/Scene/Components/Systems/FEParticleSystem.cpp"
+	"SubSystems/Scene/Components/Systems/FEReflectionProbeSystem.h"
+	"SubSystems/Scene/Components/Systems/FEReflectionProbeSystem.cpp"
 )
 
 file(GLOB Scene_NativeScript_System_SRC

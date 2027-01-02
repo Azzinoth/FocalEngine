@@ -192,6 +192,12 @@ FEComponentsTools::FEComponentsTools()
 	ComponentIDToInfo[entt::type_id<FEParticleComponent>().hash()] = ParticleComponentInfo;
 	FEComponentTypeInfo& ParticleInfo = ComponentIDToInfo[entt::type_id<FEParticleComponent>().hash()];
 
+	// ************************* REFLECTION PROBE COMPONENT *************************
+	FEComponentTypeInfo ReflectionProbeComponentInfo("Reflection Probe", typeid(FEReflectionProbeComponent));
+	FunctionsToGetEntityIDListWith[ReflectionProbeComponentInfo.Type] = [](FEScene* CurrentScene) { return CurrentScene->GetEntityIDListWithComponent<FEReflectionProbeComponent>(); };
+	ComponentIDToInfo[entt::type_id<FEReflectionProbeComponent>().hash()] = ReflectionProbeComponentInfo;
+	FEComponentTypeInfo& ReflectionProbeInfo = ComponentIDToInfo[entt::type_id<FEReflectionProbeComponent>().hash()];
+
 	// Define constraints
 	TagInfo.Constraints.push_back({ FE_LOGIC_OPERATION::NOT, {TagInfo} });
 	TransformInfo.Constraints.push_back({ FE_LOGIC_OPERATION::NOT, {TransformInfo} });
@@ -214,6 +220,7 @@ FEComponentsTools::FEComponentsTools()
 	// TO_DO: Maybe somehow allow multiple native script components on one entity.
 	NativeScriptInfo.Constraints.push_back({ FE_LOGIC_OPERATION::NOT, {NativeScriptInfo} });
 	ParticleInfo.Constraints.push_back({ FE_LOGIC_OPERATION::NOT, {ParticleInfo} });
+	ReflectionProbeInfo.Constraints.push_back({ FE_LOGIC_OPERATION::NOT, {ReflectionProbeInfo} });
 }
 
 std::vector<FEComponentTypeInfo> FEComponentsTools::GetComponentInfoList()
